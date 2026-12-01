@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Góp ý & ủng hộ – Punch Calm</title>
+    <link rel="stylesheet" href="/src/feedback/feedback.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <a class="back" href="/">← Quay lại game</a>
+      <h1>Góp ý cho Punch Calm 💬</h1>
+      <p class="lead">Bạn gặp lỗi, có ý tưởng hay muốn thêm tính năng? Mọi góp ý đều được đọc kỹ.</p>
+
+      <form id="fb-form" class="panel" novalidate>
+        <fieldset class="types">
+          <legend>Loại góp ý</legend>
+          <label><input type="radio" name="type" value="bug" /> 🐞 Báo lỗi</label>
+          <label><input type="radio" name="type" value="idea" checked /> 💡 Ý tưởng</label>
+          <label><input type="radio" name="type" value="other" /> 💬 Khác</label>
+        </fieldset>
+
+        <label><span>Nội dung <span class="req">*</span></span>
+          <textarea name="message" rows="5" maxlength="2000" required placeholder="Chia sẻ suy nghĩ của bạn..."></textarea>
+        </label>
+
+        <label>Tên hoặc email (không bắt buộc)
+          <input name="contact" maxlength="120" placeholder="Để mình phản hồi lại bạn" />
+        </label>
+
+        <!-- Ô bẫy bot: người thật không thấy, bot điền vào sẽ bị loại -->
+        <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+
+        <button id="fb-submit" type="submit" class="primary">Gửi góp ý</button>
+        <p id="fb-status" class="status" role="status"></p>
+      </form>
+
+      <section class="panel donate">
+        <h2>☕ Buy me a coffee</h2>
+        <p>Nếu Punch Calm giúp bạn nhẹ lòng hơn, mời mình một ly cà phê nhé. Quét mã bằng app ngân hàng bất kỳ.</p>
+        <img src="/img/donate-qr.jpg" alt="Mã VietQR ủng hộ qua Vietcombank" loading="lazy" />
+      </section>
+    </main>
+    <script type="module" src="/src/feedback/feedback.ts"></script>
+    <!-- Cloudflare Web Analytics --><script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "bdc78e904de54cf7bfe2693ca5539568"}'></script><!-- End Cloudflare Web Analytics -->
+  </body>
+</html>

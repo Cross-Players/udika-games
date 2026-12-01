@@ -1,0 +1,229 @@
+[
+ {
+  "id": "N05",
+  "name": "Mất mạng 5s (Bình): vẫn chơi trên máy, phát hiện mất kết nối, tự nối lại, điểm máy chủ khớp, không cộng trùng",
+  "result": "PASS",
+  "evidence": {
+   "phát_hiện_sau_s": {},
+   "nối_lại_sau_s": {
+    "Bình": 0.3
+   },
+   "vẫn_chơi": true,
+   "điểm": {
+    "An": {
+     "local": 1095,
+     "server": 1060
+    },
+    "Bình": {
+     "local": 995,
+     "server": 980
+    },
+    "Chi": {
+     "local": 700,
+     "server": 685
+    },
+    "Dũng": {
+     "local": 670,
+     "server": 655
+    }
+   },
+   "trạng_thái": {
+    "Bình": [
+     "online"
+    ]
+   }
+  }
+ },
+ {
+  "id": "N10",
+  "name": "Mất mạng 10s (Bình): vẫn chơi trên máy, phát hiện mất kết nối, tự nối lại, điểm máy chủ khớp, không cộng trùng",
+  "result": "PASS",
+  "evidence": {
+   "phát_hiện_sau_s": {
+    "Bình": 9.0
+   },
+   "nối_lại_sau_s": {
+    "Bình": 0.3
+   },
+   "vẫn_chơi": true,
+   "điểm": {
+    "An": {
+     "local": 1895,
+     "server": 1880
+    },
+    "Bình": {
+     "local": 1760,
+     "server": 1745
+    },
+    "Chi": {
+     "local": 1605,
+     "server": 1590
+    },
+    "Dũng": {
+     "local": 1535,
+     "server": 1535
+    }
+   },
+   "trạng_thái": {
+    "Bình": [
+     "online",
+     "reconnecting"
+    ]
+   }
+  }
+ },
+ {
+  "id": "N30",
+  "name": "Mất mạng 30s (Chi): vẫn chơi trên máy, phát hiện mất kết nối, tự nối lại, điểm máy chủ khớp, không cộng trùng",
+  "result": "PASS",
+  "evidence": {
+   "phát_hiện_sau_s": {
+    "Chi": 8.9
+   },
+   "nối_lại_sau_s": {
+    "Chi": 0.3
+   },
+   "vẫn_chơi": true,
+   "điểm": {
+    "An": {
+     "local": 3965,
+     "server": 3935
+    },
+    "Bình": {
+     "local": 3525,
+     "server": 3495
+    },
+    "Chi": {
+     "local": 3130,
+     "server": 3115
+    },
+    "Dũng": {
+     "local": 2950,
+     "server": 2935
+    }
+   },
+   "trạng_thái": {
+    "Chi": [
+     "online",
+     "reconnecting"
+    ]
+   }
+  }
+ },
+ {
+  "id": "N60-ALL",
+  "name": "Mất mạng 60s (An, Bình, Chi, Dũng): vẫn chơi trên máy, phát hiện mất kết nối, tự nối lại, điểm máy chủ khớp, không cộng trùng",
+  "result": "PASS",
+  "evidence": {
+   "phát_hiện_sau_s": {
+    "Dũng": 7.5,
+    "Bình": 8.0,
+    "An": 8.6,
+    "Chi": 8.7
+   },
+   "nối_lại_sau_s": {
+    "An": 0.3,
+    "Bình": 0.3,
+    "Chi": 0.3,
+    "Dũng": 0.3
+   },
+   "vẫn_chơi": true,
+   "điểm": {
+    "An": {
+     "local": 8020,
+     "server": 8005
+    },
+    "Bình": {
+     "local": 6860,
+     "server": 6845
+    },
+    "Chi": {
+     "local": 6095,
+     "server": 6095
+    },
+    "Dũng": {
+     "local": 5810,
+     "server": 5795
+    }
+   },
+   "trạng_thái": {
+    "An": [
+     "online",
+     "reconnecting"
+    ],
+    "Bình": [
+     "online",
+     "reconnecting"
+    ],
+    "Chi": [
+     "online",
+     "reconnecting"
+    ],
+    "Dũng": [
+     "online",
+     "reconnecting"
+    ]
+   }
+  }
+ },
+ {
+  "id": "N-OP",
+  "name": "Kỹ thuật viên mất mạng đột ngột: quyền giữ nguyên tới khi hết hạn (≤ 30 s kể từ lần gia hạn cuối, gia hạn mỗi 10 s), sau đó người khác nhận được; máy cũ nối lại KHÔNG ghi đè",
+  "result": "PASS",
+  "evidence": {
+   "nhận_quyền_sau_s": 22.5,
+   "lượt_thử": [
+    [
+     20.4,
+     "🔒 Kỹ thuật viên đang điều khiển"
+    ],
+    [
+     21.4,
+     "🔒 Kỹ thuật viên đang điều khiển"
+    ],
+    [
+     22.5,
+     "🎛 BẠN đang giữ quyền điều khiển"
+    ]
+   ],
+   "máy_cũ_sau_khi_nối_lại": "🔒 Kỹ thuật viên đang điều khiển",
+   "lệnh_máy_cũ": "lease_held"
+  }
+ },
+ {
+  "id": "N-FINAL",
+  "name": "Kết quả chốt = điểm cuối trên từng máy; chưa xác nhận; không lên vinh danh khi chưa xác nhận",
+  "result": "PASS",
+  "evidence": {
+   "trên_máy": {
+    "An": 9995,
+    "Bình": 9590,
+    "Chi": 7725,
+    "Dũng": 7390
+   },
+   "máy_chủ": {
+    "An": 9995,
+    "Bình": 9590,
+    "Chi": 7725,
+    "Dũng": 7390
+   },
+   "bản_ghi_kết_quả_mỗi_trận": {
+    "Wcu0HKvQvrg": 1
+   }
+  }
+ },
+ {
+  "id": "N-HONOR",
+  "name": "Không công bố (vinh danh) kết quả chưa được trọng tài xác nhận",
+  "result": "PASS",
+  "evidence": {
+   "take": "result_unconfirmed"
+  }
+ },
+ {
+  "id": "N-ERR",
+  "name": "Không lỗi JavaScript trên máy người chơi",
+  "result": "PASS",
+  "evidence": {}
+ }
+]

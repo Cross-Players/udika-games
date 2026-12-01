@@ -1,0 +1,50 @@
+[
+ {
+  "id": "RS1",
+  "name": "Máy chủ tắt 3 s rồi chạy lại giữa ván SOLO: ván trên LED KHÔNG dừng, điểm không mất, máy chủ nhận lại trạng thái ván",
+  "result": "PASS",
+  "evidence": {
+   "trước": [
+    525,
+    34624
+   ],
+   "lúc_tắt": [
+    "playing",
+    525
+   ],
+   "sau": [
+    "playing",
+    525,
+    26444
+   ],
+   "máy_chủ_thấy": "playing"
+  }
+ },
+ {
+  "id": "RS2",
+  "name": "Kết thúc sau khi máy chủ khởi động lại: điểm cuối lên bảng thành tích đúng 1 lần, đúng điểm",
+  "result": "PASS",
+  "evidence": {
+   "engine": [
+    "over",
+    845
+   ],
+   "bảng": [
+    {
+     "name": "Khách R",
+     "score": 845,
+     "game": "bag",
+     "at": 1796088228285
+    }
+   ]
+  }
+ },
+ {
+  "id": "RS3",
+  "name": "Không lỗi JavaScript",
+  "result": "PASS",
+  "evidence": {
+   "errs": []
+  }
+ }
+]

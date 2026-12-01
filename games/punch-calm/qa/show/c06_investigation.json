@@ -1,0 +1,105 @@
+[
+ {
+  "trial": 0,
+  "net_at_6s": "reconnecting",
+  "after": "online",
+  "server_events_during_offline": [
+   "[ws] đóng #1"
+  ],
+  "client_status_sequence": [
+   "online",
+   "reconnecting"
+  ]
+ },
+ {
+  "trial": 1,
+  "net_at_6s": "reconnecting",
+  "after": "online",
+  "server_events_during_offline": [
+   "[ws] đóng #2"
+  ],
+  "client_status_sequence": [
+   "reconnecting",
+   "online",
+   "reconnecting"
+  ]
+ },
+ {
+  "trial": 2,
+  "net_at_6s": "reconnecting",
+  "after": "online",
+  "server_events_during_offline": [
+   "[ws] đóng #3"
+  ],
+  "client_status_sequence": [
+   "reconnecting",
+   "online",
+   "reconnecting"
+  ]
+ },
+ {
+  "trial": 3,
+  "net_at_6s": "reconnecting",
+  "after": "online",
+  "server_events_during_offline": [
+   "[ws] đóng #4"
+  ],
+  "client_status_sequence": [
+   "reconnecting",
+   "online",
+   "reconnecting"
+  ]
+ },
+ {
+  "trial": 4,
+  "net_at_6s": "reconnecting",
+  "after": "online",
+  "server_events_during_offline": [
+   "[ws] đóng #5"
+  ],
+  "client_status_sequence": [
+   "reconnecting",
+   "online",
+   "reconnecting"
+  ]
+ },
+ {
+  "trial": 5,
+  "net_at_6s": "reconnecting",
+  "after": "online",
+  "server_events_during_offline": [
+   "[ws] đóng #6"
+  ],
+  "client_status_sequence": [
+   "reconnecting",
+   "online",
+   "reconnecting"
+  ]
+ },
+ {
+  "trial": 6,
+  "net_at_6s": "reconnecting",
+  "after": "online",
+  "server_events_during_offline": [
+   "[ws] đóng #7"
+  ],
+  "client_status_sequence": [
+   "reconnecting",
+   "online",
+   "reconnecting"
+  ]
+ },
+ {
+  "trial": 7,
+  "net_at_6s": "reconnecting",
+  "after": "online",
+  "server_events_during_offline": [
+   "[ws] đóng #8"
+  ],
+  "client_status_sequence": [
+   "reconnecting",
+   "online",
+   "reconnecting"
+  ]
+ }
+]

@@ -1,0 +1,19 @@
+PUNCH CALM 0.9.0-rc.6 - GOI BAN GIAO MA NGUON + CONG CU TAO BO CHAY OFFLINE
+===========================================================================
+1. TAO BO CHAY WINDOWS OFFLINE (may Windows CO Internet, KHONG can cai Node):
+   Giai nen goi nay vao C:\PunchCalm-src  ->  bam dup TAO_BO_CHAY_OFFLINE.bat
+   -> release\PunchCalm-Offline-0.9.0-rc.6-NguoiLon.zip va ...-TreEm.zip
+   -> chep sang may su kien, giai nen, NGAT INTERNET, bam "START PUNCH CALM.bat"
+   Chi tiet: docs\HUONG_DAN_KHOI_DONG.md
+2. CHAY LAI TEST:  npm ci  ->  npm test  (213 test)
+   Test trinh duyet (Python + Playwright): qa\README.md
+3. BAO CAO / LOI / NGHIEM THU THIET BI THAT:
+   docs\BAO_CAO_NGHIEM_THU_v0.9.0-rc.6.md
+   docs\LOI_CON_TON_TAI_v0.9.0-rc.6.md
+   docs\KICH_BAN_NGHIEM_THU_THIET_BI_THAT.md
+4. HUONG DAN: docs\HUONG_DAN_KHOI_DONG.md, HUONG_DAN_KET_NOI_CAMERA.md,
+   HUONG_DAN_HAI_MAN_HINH.md (LED), HUONG_DAN_THI_DAU_LAN_OFFLINE.md
+5. LICH SU GIT DAY DU: punchcalm-git-history.bundle  ->  git clone punchcalm-git-history.bundle punchcalm
+   (tag v0.9.0-rc.6; rollback: v0.9.0-rc.5)
+LUU Y: goi nay KHONG chua san node.exe va mo hinh AI (moi truong phat trien khong co Internet).
+TAO_BO_CHAY_OFFLINE.bat tai chung mot lan, co kiem SHA-256.

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>PUNCH CALM – Quản trị · Custom Challenge Builder</title>
+    <link rel="icon" href="/icons/favicon-32.png" />
+    <link rel="stylesheet" href="/src/admin/admin.css" />
+  </head>
+  <body>
+    <!-- GIAO DIỆN QUẢN TRỊ — tách hẳn khỏi màn hình chơi (index.html). Không tải camera, AI hay vòng lặp game. -->
+    <header class="ad-top">
+      <a class="ad-brand" href="./">🥊 PUNCH CALM <small>ADMIN</small></a>
+      <nav class="ad-tabs" role="tablist"></nav>
+      <div class="ad-who"></div>
+    </header>
+    <main id="ad-main" class="ad-main"></main>
+    <div id="ad-toast" class="ad-toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/src/admin/main.ts"></script>
+  </body>
+</html>

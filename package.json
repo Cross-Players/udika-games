@@ -1,0 +1,14 @@
+{
+  "name": "udika-games",
+  "version": "1.0.0",
+  "private": true,
+  "description": "UDIKA Games Suite - Lucky Draw, Speed Racing (G01), The Last One (G02), Treasure Hunt (G03), Red Light Green Light (G04), Punch Calm (G05)",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/run-tests.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

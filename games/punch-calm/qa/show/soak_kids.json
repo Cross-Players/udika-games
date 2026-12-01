@@ -1,0 +1,940 @@
+{
+ "style": "kids",
+ "rounds": 100,
+ "lượt_lỗi": [],
+ "số_lượt_lỗi": 0,
+ "lỗi_JS": [],
+ "bảng_trước_restart": 60,
+ "bảng_sau_restart": 100,
+ "heap_engine_đầu_cuối": [
+  4.2,
+  5.9
+ ],
+ "mẫu": [
+  {
+   "lượt": 1,
+   "phút": 0.2,
+   "heap_engine_MB": 4.2,
+   "heap_LED_MB": 4.2,
+   "heap_điều_khiển_MB": 2.0,
+   "fps_engine": 61,
+   "RAM_máy_chủ_MB": 62,
+   "CPU_máy_chủ_s": 0.1,
+   "lỗi_JS": 0
+  },
+  {
+   "lượt": 10,
+   "phút": 3.4,
+   "heap_engine_MB": 5.4,
+   "heap_LED_MB": 5.4,
+   "heap_điều_khiển_MB": 2.2,
+   "fps_engine": 61,
+   "RAM_máy_chủ_MB": 63,
+   "CPU_máy_chủ_s": 0.8,
+   "lỗi_JS": 0
+  },
+  {
+   "lượt": 20,
+   "phút": 7.1,
+   "heap_engine_MB": 5.5,
+   "heap_LED_MB": 5.5,
+   "heap_điều_khiển_MB": 2.1,
+   "fps_engine": 61,
+   "RAM_máy_chủ_MB": 65,
+   "CPU_máy_chủ_s": 1.4,
+   "lỗi_JS": 0
+  },
+  {
+   "lượt": 30,
+   "phút": 10.7,
+   "heap_engine_MB": 5.7,
+   "heap_LED_MB": 5.7,
+   "heap_điều_khiển_MB": 2.1,
+   "fps_engine": 61,
+   "RAM_máy_chủ_MB": 65,
+   "CPU_máy_chủ_s": 1.9,
+   "lỗi_JS": 0
+  },
+  {
+   "lượt": 40,
+   "phút": 14.3,
+   "heap_engine_MB": 5.7,
+   "heap_LED_MB": 5.8,
+   "heap_điều_khiển_MB": 2.1,
+   "fps_engine": 61,
+   "RAM_máy_chủ_MB": 69,
+   "CPU_máy_chủ_s": 2.5,
+   "lỗi_JS": 0
+  },
+  {
+   "lượt": 50,
+   "phút": 17.9,
+   "heap_engine_MB": 5.8,
+   "heap_LED_MB": 5.8,
+   "heap_điều_khiển_MB": 2.2,
+   "fps_engine": 61,
+   "RAM_máy_chủ_MB": 69,
+   "CPU_máy_chủ_s": 3.0,
+   "lỗi_JS": 0
+  },
+  {
+   "lượt": 60,
+   "phút": 21.5,
+   "heap_engine_MB": 6.0,
+   "heap_LED_MB": 5.9,
+   "heap_điều_khiển_MB": 2.2,
+   "fps_engine": 61,
+   "RAM_máy_chủ_MB": 69,
+   "CPU_máy_chủ_s": 3.5,
+   "lỗi_JS": 0
+  },
+  {
+   "lượt": 70,
+   "phút": 25.1,
+   "heap_engine_MB": 5.9,
+   "heap_LED_MB": 5.9,
+   "heap_điều_khiển_MB": 2.2,
+   "fps_engine": 62,
+   "RAM_máy_chủ_MB": 69,
+   "CPU_máy_chủ_s": 4.1,
+   "lỗi_JS": 0
+  },
+  {
+   "lượt": 80,
+   "phút": 28.7,
+   "heap_engine_MB": 5.9,
+   "heap_LED_MB": 5.9,
+   "heap_điều_khiển_MB": 2.2,
+   "fps_engine": 61,
+   "RAM_máy_chủ_MB": 69,
+   "CPU_máy_chủ_s": 4.6,
+   "lỗi_JS": 0
+  },
+  {
+   "lượt": 90,
+   "phút": 32.4,
+   "heap_engine_MB": 5.9,
+   "heap_LED_MB": 5.9,
+   "heap_điều_khiển_MB": 2.2,
+   "fps_engine": 61,
+   "RAM_máy_chủ_MB": 69,
+   "CPU_máy_chủ_s": 5.2,
+   "lỗi_JS": 0
+  },
+  {
+   "lượt": 100,
+   "phút": 36.0,
+   "heap_engine_MB": 5.9,
+   "heap_LED_MB": 5.9,
+   "heap_điều_khiển_MB": 2.2,
+   "fps_engine": 61,
+   "RAM_máy_chủ_MB": 69,
+   "CPU_máy_chủ_s": 5.8,
+   "lỗi_JS": 0
+  }
+ ],
+ "thời_gian_phút": 36.1,
+ "chi_tiết_lượt": [
+  {
+   "i": 1,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 2,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 30,
+   "lên_bảng": true
+  },
+  {
+   "i": 3,
+   "game": "rush",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 4,
+   "game": "smash",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 200,
+   "lên_bảng": true
+  },
+  {
+   "i": 5,
+   "game": "boss",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 6,
+   "game": "hunt",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 7,
+   "game": "dodge",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 40,
+   "lên_bảng": true
+  },
+  {
+   "i": 8,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 9,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 30,
+   "lên_bảng": true
+  },
+  {
+   "i": 10,
+   "game": "rush",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 11,
+   "game": "smash",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 180,
+   "lên_bảng": true
+  },
+  {
+   "i": 12,
+   "game": "boss",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 13,
+   "game": "hunt",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 14,
+   "game": "dodge",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 15,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 16,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 10,
+   "lên_bảng": true
+  },
+  {
+   "i": 17,
+   "game": "rush",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 18,
+   "game": "smash",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 170,
+   "lên_bảng": true
+  },
+  {
+   "i": 19,
+   "game": "boss",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 20,
+   "game": "hunt",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 15,
+   "lên_bảng": true
+  },
+  {
+   "i": 21,
+   "game": "dodge",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 22,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 23,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 30,
+   "lên_bảng": true
+  },
+  {
+   "i": 24,
+   "game": "rush",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 25,
+   "game": "smash",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 165,
+   "lên_bảng": true
+  },
+  {
+   "i": 26,
+   "game": "boss",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 27,
+   "game": "hunt",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 15,
+   "lên_bảng": true
+  },
+  {
+   "i": 28,
+   "game": "dodge",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 29,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 30,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 30,
+   "lên_bảng": true
+  },
+  {
+   "i": 31,
+   "game": "rush",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 30,
+   "lên_bảng": true
+  },
+  {
+   "i": 32,
+   "game": "smash",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 225,
+   "lên_bảng": true
+  },
+  {
+   "i": 33,
+   "game": "boss",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 34,
+   "game": "hunt",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 10,
+   "lên_bảng": true
+  },
+  {
+   "i": 35,
+   "game": "dodge",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 30,
+   "lên_bảng": true
+  },
+  {
+   "i": 36,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 37,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 50,
+   "lên_bảng": true
+  },
+  {
+   "i": 38,
+   "game": "rush",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 39,
+   "game": "smash",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 295,
+   "lên_bảng": true
+  },
+  {
+   "i": 40,
+   "game": "boss",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 10,
+   "lên_bảng": true
+  },
+  {
+   "i": 41,
+   "game": "hunt",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 10,
+   "lên_bảng": true
+  },
+  {
+   "i": 42,
+   "game": "dodge",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 43,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 15,
+   "lên_bảng": true
+  },
+  {
+   "i": 44,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 40,
+   "lên_bảng": true
+  },
+  {
+   "i": 45,
+   "game": "rush",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 30,
+   "lên_bảng": true
+  },
+  {
+   "i": 46,
+   "game": "smash",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 180,
+   "lên_bảng": true
+  },
+  {
+   "i": 47,
+   "game": "boss",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 48,
+   "game": "hunt",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 5,
+   "lên_bảng": true
+  },
+  {
+   "i": 49,
+   "game": "dodge",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 50,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 51,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 52,
+   "game": "rush",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 53,
+   "game": "smash",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 185,
+   "lên_bảng": true
+  },
+  {
+   "i": 54,
+   "game": "boss",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 55,
+   "game": "hunt",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 56,
+   "game": "dodge",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 57,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 58,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 59,
+   "game": "rush",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 60,
+   "lên_bảng": true
+  },
+  {
+   "i": 60,
+   "game": "smash",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 165,
+   "lên_bảng": true
+  },
+  {
+   "i": 61,
+   "game": "boss",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 62,
+   "game": "hunt",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 63,
+   "game": "dodge",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 10,
+   "lên_bảng": true
+  },
+  {
+   "i": 64,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 65,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 70,
+   "lên_bảng": true
+  },
+  {
+   "i": 66,
+   "game": "rush",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 40,
+   "lên_bảng": true
+  },
+  {
+   "i": 67,
+   "game": "smash",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 150,
+   "lên_bảng": true
+  },
+  {
+   "i": 68,
+   "game": "boss",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 10,
+   "lên_bảng": true
+  },
+  {
+   "i": 69,
+   "game": "hunt",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 70,
+   "game": "dodge",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 71,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 72,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 40,
+   "lên_bảng": true
+  },
+  {
+   "i": 73,
+   "game": "rush",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 35,
+   "lên_bảng": true
+  },
+  {
+   "i": 74,
+   "game": "smash",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 215,
+   "lên_bảng": true
+  },
+  {
+   "i": 75,
+   "game": "boss",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 10,
+   "lên_bảng": true
+  },
+  {
+   "i": 76,
+   "game": "hunt",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 10,
+   "lên_bảng": true
+  },
+  {
+   "i": 77,
+   "game": "dodge",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 78,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 10,
+   "lên_bảng": true
+  },
+  {
+   "i": 79,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 10,
+   "lên_bảng": true
+  },
+  {
+   "i": 80,
+   "game": "rush",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 60,
+   "lên_bảng": true
+  },
+  {
+   "i": 81,
+   "game": "smash",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 120,
+   "lên_bảng": true
+  },
+  {
+   "i": 82,
+   "game": "boss",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 83,
+   "game": "hunt",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 10,
+   "lên_bảng": true
+  },
+  {
+   "i": 84,
+   "game": "dodge",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 85,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 86,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 30,
+   "lên_bảng": true
+  },
+  {
+   "i": 87,
+   "game": "rush",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 40,
+   "lên_bảng": true
+  },
+  {
+   "i": 88,
+   "game": "smash",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 185,
+   "lên_bảng": true
+  },
+  {
+   "i": 89,
+   "game": "boss",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 90,
+   "game": "hunt",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 91,
+   "game": "dodge",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 20,
+   "lên_bảng": true
+  },
+  {
+   "i": 92,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 93,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 45,
+   "lên_bảng": true
+  },
+  {
+   "i": 94,
+   "game": "rush",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 95,
+   "game": "smash",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 150,
+   "lên_bảng": true
+  },
+  {
+   "i": 96,
+   "game": "boss",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 97,
+   "game": "hunt",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 10,
+   "lên_bảng": true
+  },
+  {
+   "i": 98,
+   "game": "dodge",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 30,
+   "lên_bảng": true
+  },
+  {
+   "i": 99,
+   "game": "clown",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 0,
+   "lên_bảng": true
+  },
+  {
+   "i": 100,
+   "game": "bag",
+   "đúng_trò": true,
+   "kết_thúc": true,
+   "điểm": 145,
+   "lên_bảng": true
+  }
+ ],
+ "ghi_chú": "Kiểm lại theo tệp lưu bền data/show.json sau khi khởi động lại máy chủ (bản đầu so với khung TOP 60 của bàn điều khiển nên báo nhầm các lượt 0 điểm)."
+}

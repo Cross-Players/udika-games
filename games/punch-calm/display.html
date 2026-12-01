@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>PUNCH CALM — LED</title>
+    <link rel="icon" href="/icons/favicon-32.png" />
+    <link rel="stylesheet" href="/src/style-fonts.css" />
+    <link rel="stylesheet" href="/src/show/show.css" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; user-select: none; }
+      #box { position: absolute; }
+      #stage { position: absolute; } /* game luôn chạy (không bị trình duyệt giảm tốc); cảnh khác phủ kín lên trên */
+      #stage iframe { width: 100%; height: 100%; border: 0; display: block; background: #07051a; }
+      #scene { position: absolute; inset: 0; }
+      /* gameplay SOLO: lớp cảnh chỉ còn dải tên nhỏ ở góc — không phủ cả khung game (đỡ chi phí ghép lớp, không che mục tiêu) */
+      #scene.hole { pointer-events: none; inset: 0 0 auto auto; width: auto; height: auto; container-type: normal; }
+      #scene.hole .sc-safe { position: static; display: block; }
+      #scene.hole .sc-solo-bar { position: static; font-size: clamp(12px, 1.4vw, 30px); }
+      #freeze { position: absolute; }
+      #black { position: fixed; inset: 0; background: #000; z-index: 50; }
+      #tag { position: absolute; right: 1.2%; bottom: 1.2%; z-index: 40; padding: .4em .9em; border-radius: 99px; background: rgba(0,0,0,.6); color: #ffd98a; font: 800 clamp(10px, 1.4vmin, 28px) "Montserrat", system-ui, sans-serif; letter-spacing: .08em; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div id="box" class="sc-frame">
+      <div id="stage"></div>
+      <div id="scene"></div>
+      <canvas id="freeze" hidden></canvas>
+      <div id="tag" hidden></div>
+    </div>
+    <div id="black" hidden></div>
+    <audio id="bgm" loop preload="auto"></audio>
+    <script type="module" src="/src/show/display.ts"></script>
+  </body>
+</html>

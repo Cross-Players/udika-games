@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="luxury-gold">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UDIKA GAMESHOW STUDIO – Nền Tảng Game Sự Kiện & Quay Thưởng Sân Khấu</title>
+  <link rel="stylesheet" href="/shared.css" />
+  <style>
+    .arena-hero {
+      position: relative;
+      padding: 40px 0 28px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 28px;
+      align-items: center;
+    }
+    @media (max-width: 960px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .kicker-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: var(--brand-bright);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      margin-bottom: 16px;
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 10px #10b981;
+    }
+    .hero-headline {
+      font-size: clamp(2.1rem, 4.2vw, 3.45rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      margin-bottom: 14px;
+    }
+    .hero-headline .gold-text {
+      background: linear-gradient(135deg, #fef08a 0%, #f59e0b 55%, #fb923c 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-lead {
+      color: var(--text-secondary);
+      font-size: 1.02rem;
+      max-width: 620px;
+      margin-bottom: 22px;
+    }
+    /* Quick PIN Arcade Console */
+    .join-console {
+      background: linear-gradient(160deg, rgba(20, 28, 48, 0.95), rgba(8, 12, 24, 0.98));
+      border: 1px solid rgba(245, 158, 11, 0.48);
+      border-radius: var(--r-xl);
+      padding: 24px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+    .pin-presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .pin-chip {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-secondary);
+      border-radius: var(--r-sm);
+      padding: 8px 6px;
+      cursor: pointer;
+      text-align: center;
+      transition: all var(--dur-micro) var(--ease-spring);
+    }
+    .pin-chip:hover,
+    .pin-chip.active {
+      border-color: var(--brand-bright);
+      background: rgba(245, 158, 11, 0.18);
+      color: #fff;
+      transform: translateY(-2px);
+    }
+    .pin-chip strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      color: var(--brand-bright);
+    }
+    .pin-chip span {
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    /* Bento Studio Grid (Avoid uniform AI stock grid) */
+    .bento-showcase {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 20px;
+      margin-top: 28px;
+    }
+    .bento-flagship {
+      grid-column: span 12;
+      background:
+        radial-gradient(circle at 88% 25%, rgba(245, 158, 11, 0.24), transparent 55%),
+        linear-gradient(145deg, rgba(32, 23, 10, 0.94), rgba(11, 15, 28, 0.96));
+      border: 1px solid rgba(245, 158, 11, 0.58);
+      border-radius: var(--r-xl);
+      padding: 28px;
+      display: grid;
+      grid-template-columns: 1.3fr 0.9fr;
+      gap: 24px;
+      align-items: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+    .bento-game {
+      grid-column: span 6;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--r-lg);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      transition: transform var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+    }
+    .bento-game:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+    }
+    .bento-game[data-accent="cyan"] { border-top: 3px solid #06b6d4; }
+    .bento-game[data-accent="cyan"]:hover { border-color: #22d3ee; }
+    .bento-game[data-accent="rose"] { border-top: 3px solid #f43f5e; }
+    .bento-game[data-accent="rose"]:hover { border-color: #fb7185; }
+    .bento-game[data-accent="gold"] { border-top: 3px solid #f59e0b; }
+    .bento-game[data-accent="gold"]:hover { border-color: #fbbf24; }
+    .bento-game[data-accent="emerald"] { border-top: 3px solid #10b981; }
+    .bento-game[data-accent="emerald"]:hover { border-color: #34d399; }
+    .bento-game[data-accent="violet"] {
+      grid-column: span 12;
+      border-top: 3px solid #a855f7;
+      background:
+        radial-gradient(circle at 92% 20%, rgba(168, 85, 247, 0.2), transparent 52%),
+        var(--bg-surface);
+    }
+    .bento-game[data-accent="violet"]:hover { border-color: #c084fc; }
+
+    @media (max-width: 960px) {
+      .bento-flagship { grid-template-columns: 1fr; }
+      .bento-game { grid-column: span 12; }
+    }
+
+    /* Mini Mechanical Slot Preview inside Flagship Card */
+    .mini-slot-bezel {
+      background: linear-gradient(180deg, #92400e 0%, #fde68a 24%, #d97706 52%, #78350f 85%, #f59e0b 100%);
+      padding: 16px;
+      border-radius: 22px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.75), inset 0 2px 4px rgba(255, 255, 255, 0.75);
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+    .mini-drum {
+      width: 52px;
+      height: 76px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #451a03 0%, #fef3c7 22%, #ffffff 50%, #fde68a 78%, #451a03 100%);
+      color: #090d16;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 2.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 8px 12px rgba(0, 0, 0, 0.45), inset 0 -8px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .game-icon-emblem {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.65rem;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .meta-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 14px 0 18px;
+    }
+    .meta-tag {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(4, 6, 14, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-secondary);
+    }
+    .launcher-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand-logo">
+      <span class="brand-badge">UDIKA STUDIO</span>
+      <span>LIVE GAMESHOW & STAGE PLATFORM</span>
+    </a>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span class="badge badge-green" id="server-status"><span class="live-dot"></span> ENGINE TRỰC TUYẾN</span>
+      <a href="/lucky-draw?role=mc" class="btn btn-gold" style="padding:7px 14px;font-size:0.82rem">🎰 Bàn Quay MC</a>
+    </div>
+  </header>
+
+  <section class="arena-hero">
+    <div class="container">
+      <div class="hero-grid">
+        <div class="stagger-item">
+          <div class="kicker-pill">
+            <span class="live-dot"></span>
+            FAIR CHANCE • REAL WINNERS • CSPRNG VERIFIED
+          </div>
+          <h1 class="hero-headline">
+            Sân Khấu Tương Tác <span class="gold-text">1.000 Khán Giả</span> Thời Gian Thực
+          </h1>
+          <p class="hero-lead">
+            Bộ 6 sản phẩm Gameshow & Quay thưởng độc lập thiết kế chuẩn Game Studio cho Gala Dinner, Year End Party và Đại hội: Tách biệt màn hình Điện thoại, Bàn điều khiển MC, Màn hình LED Sân khấu & Telemetry Kỹ thuật.
+          </p>
+          <div style="display:flex;gap:16px;flex-wrap:wrap;font-family:var(--font-mono);font-size:0.8rem;color:var(--text-muted)">
+            <span>⚡ Authoritative Tick 100ms</span>
+            <span>🔒 Snapshot SHA-256</span>
+            <span>📱 Chơi Ngay Không Cài App</span>
+          </div>
+        </div>
+
+        <!-- Arcade PIN Join Console -->
+        <div class="join-console stagger-item" style="animation-delay:60ms">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <span style="font-family:var(--font-mono);font-size:0.78rem;font-weight:800;color:var(--brand-bright)">⚡ VÀO PHÒNG THI ĐẤU NHANH</span>
+            <span style="font-size:0.76rem;color:var(--text-muted)">Chạm chọn phòng hoặc nhập PIN</span>
+          </div>
+
+          <div class="pin-presets" role="group" aria-label="Chọn nhanh mã PIN phòng">
+            <button type="button" class="pin-chip active" onclick="pickPresetPin('1001', this)">
+              <strong>1001</strong><span>🏎️ Đua Xe</span>
+            </button>
+            <button type="button" class="pin-chip" onclick="pickPresetPin('1002', this)">
+              <strong>1002</strong><span>🚪 Sinh Tồn</span>
+            </button>
+            <button type="button" class="pin-chip" onclick="pickPresetPin('1003', this)">
+              <strong>1003</strong><span>💎 Kho Báu</span>
+            </button>
+            <button type="button" class="pin-chip" onclick="pickPresetPin('1004', this)">
+              <strong>1004</strong><span>🚦 Đèn Đỏ</span>
+            </button>
+          </div>
+
+          <form onsubmit="quickJoinPin(event)" style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:grid;grid-template-columns:120px 1fr;gap:10px">
+              <div>
+                <label for="quick-pin">Mã PIN</label>
+                <input type="text" id="quick-pin" value="1001" required style="font-family:var(--font-mono);font-weight:800;text-align:center;font-size:1.1rem;color:var(--brand-bright)" />
+              </div>
+              <div>
+                <label for="quick-name">Tên / Mã Nhân Viên</label>
+                <input type="text" id="quick-name" placeholder="VD: NV088 - Minh Tuấn" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-gold" style="width:100%;padding:13px;font-size:1rem">
+              🚀 THAM GIA SÂN ĐẤU NGAY
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main class="container">
+    <div class="bento-showcase">
+      <!-- FLAGSHIP BENTO: UDIKA LUCKY DRAW -->
+      <article class="bento-flagship stagger-item" style="animation-delay:90ms">
+        <div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+            <span class="badge badge-gold">FLAGSHIP • P0/P1</span>
+            <span class="badge badge-green">CSPRNG FISHER-YATES</span>
+            <span class="badge badge-cyan">6 KIỂU QUAY • 6 THEMES</span>
+          </div>
+          <h2 style="font-size:clamp(1.55rem, 2.6vw, 2.15rem);margin-bottom:8px">
+            🎰 UDIKA LUCKY DRAW – Quay Thưởng Sân Khấu Minh Bạch
+          </h2>
+          <p style="color:var(--text-secondary);font-size:0.95rem;margin-bottom:14px">
+            Hệ thống quay số độc lập chuẩn sự kiện doanh nghiệp: Cuộn mã số ánh kim 3D, Cuộn họ tên, Vòng quay may mắn, Lồng cầu 2D, Hộp quà bí ẩn & Quay hàng loạt. Tự động loại người đã trúng, khóa mã băm SHA-256, tách chế độ Tổng duyệt và hỗ trợ Quay thay thế có giám sát phê duyệt.
+          </p>
+          <div class="launcher-bar" style="border-top-color:rgba(245,158,11,0.22)">
+            <a href="/lucky-draw?role=admin" class="btn btn-gold">⚙️ Quản Trị (6 Menu)</a>
+            <a href="/lucky-draw?role=mc" class="btn btn-outline">🎤 Bàn Điều Khiển MC</a>
+            <a href="/lucky-draw?role=led" class="btn btn-outline">📺 Màn Hình LED Sân Khấu</a>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+          <div class="mini-slot-bezel" id="hero-mini-slot" title="Nhấn để thử hiệu ứng cuộn số" style="cursor:pointer" onclick="spinMiniPreview()">
+            <div class="mini-drum">5</div>
+            <div class="mini-drum">1</div>
+            <div class="mini-drum">4</div>
+            <div class="mini-drum">9</div>
+            <div class="mini-drum">9</div>
+          </div>
+          <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--brand-bright)">
+            ✨ Chạm vào lồng số để xem trước chuyển động cơ học
+          </span>
+        </div>
+      </article>
+
+      <!-- GAME G01: SPEED RACING -->
+      <article class="bento-game stagger-item" data-accent="cyan" style="animation-delay:135ms">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+            <div style="display:flex;gap:12px;align-items:center">
+              <div class="game-icon-emblem" style="border-color:rgba(6,182,212,0.45);background:rgba(6,182,212,0.14)">🏎️</div>
+              <div>
+                <div style="font-family:var(--font-mono);font-size:0.74rem;color:#67e8f9;font-weight:800">GAME G01 • PIN: 1001</div>
+                <h3 style="font-size:1.35rem">ĐƯỜNG ĐUA BỨT PHÁ</h3>
+              </div>
+            </div>
+            <span class="badge badge-cyan" id="status-1001">LOBBY • 0 người</span>
+          </div>
+          <p style="color:var(--text-secondary);font-size:0.9rem;margin-top:12px">
+            Đua xe 2D 3 làn tốc độ cao theo 12 nhịp 8 giây: 5s đạp ga (tối đa 5 tap/s), 2s đánh lái chuyển làn né chướng ngại vật (`-25%`) hoặc nạp trạm Pin và bứt phá Nitro (`×1.35`). Hỗ trợ đấu Cá nhân & Đội.
+          </p>
+          <div class="meta-tags">
+            <span class="meta-tag">⏱️ 12 Nhịp × 8s</span>
+            <span class="meta-tag">⚡ Nitro ×1.35</span>
+            <span class="meta-tag">👥 Cá Nhân / Đội</span>
+            <span class="meta-tag">🛡️ Chống Auto-Click</span>
+          </div>
+        </div>
+        <div class="launcher-bar">
+          <a href="/speed-racing?pin=1001&role=player" class="btn btn-gold" style="padding:8px 14px;font-size:0.84rem">📱 Điện Thoại</a>
+          <a href="/speed-racing?pin=1001&role=mc" class="btn btn-outline" style="padding:8px 13px;font-size:0.84rem">🎤 Máy MC</a>
+          <a href="/speed-racing?pin=1001&role=led" class="btn btn-outline" style="padding:8px 13px;font-size:0.84rem">📺 LED</a>
+          <button type="button" class="btn btn-outline" style="padding:8px 12px;font-size:0.84rem" onclick="UDIKA.showJoinModal('1001','G01: Đường Đua Bứt Phá','/speed-racing')">📲 QR</button>
+        </div>
+      </article>
+
+      <!-- GAME G02: THE LAST ONE -->
+      <article class="bento-game stagger-item" data-accent="rose" style="animation-delay:180ms">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+            <div style="display:flex;gap:12px;align-items:center">
+              <div class="game-icon-emblem" style="border-color:rgba(244,63,94,0.45);background:rgba(244,63,94,0.14)">🚪</div>
+              <div>
+                <div style="font-family:var(--font-mono);font-size:0.74rem;color:#fda4af;font-weight:800">GAME G02 • PIN: 1002</div>
+                <h3 style="font-size:1.35rem">LỰA CHỌN SINH TỒN</h3>
+              </div>
+            </div>
+            <span class="badge badge-red" id="status-1002">LOBBY • 0 người</span>
+          </div>
+          <p style="color:var(--text-secondary);font-size:0.9rem;margin-top:12px">
+            Đấu trường 4 cánh cửa sinh tồn qua 8 vòng: Cánh cửa an toàn, Quan sát chớp nhoáng, Trí nhớ mật mã và Suy luận logic. Có Vòng Hồi Sinh công bằng sau vòng 4, Bảng phụ cho người bị loại và tự động rollback nếu 100% sai.
+          </p>
+          <div class="meta-tags">
+            <span class="meta-tag">🚪 4 Cánh Cửa 3D</span>
+            <span class="meta-tag">💖 Hồi Sinh Vòng 4</span>
+            <span class="meta-tag">🎮 Bảng Phụ Vui Nhộn</span>
+            <span class="meta-tag">🔐 Chống Lộ Đáp Án</span>
+          </div>
+        </div>
+        <div class="launcher-bar">
+          <a href="/the-last-one?pin=1002&role=player" class="btn btn-gold" style="padding:8px 14px;font-size:0.84rem">📱 Điện Thoại</a>
+          <a href="/the-last-one?pin=1002&role=mc" class="btn btn-outline" style="padding:8px 13px;font-size:0.84rem">🎤 Máy MC</a>
+          <a href="/the-last-one?pin=1002&role=led" class="btn btn-outline" style="padding:8px 13px;font-size:0.84rem">📺 LED</a>
+          <button type="button" class="btn btn-outline" style="padding:8px 12px;font-size:0.84rem" onclick="UDIKA.showJoinModal('1002','G02: Lựa Chọn Sinh Tồn','/the-last-one')">📲 QR</button>
+        </div>
+      </article>
+
+      <!-- GAME G03: TREASURE HUNT -->
+      <article class="bento-game stagger-item" data-accent="gold" style="animation-delay:225ms">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+            <div style="display:flex;gap:12px;align-items:center">
+              <div class="game-icon-emblem" style="border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.14)">💎</div>
+              <div>
+                <div style="font-family:var(--font-mono);font-size:0.74rem;color:#fde68a;font-weight:800">GAME G03 • PIN: 1003</div>
+                <h3 style="font-size:1.35rem">CUỘC CHIẾN KHO BÁU</h3>
+              </div>
+            </div>
+            <span class="badge badge-gold" id="status-1003">LOBBY • 0 người</span>
+          </div>
+          <p style="color:var(--text-secondary);font-size:0.9rem;margin-top:12px">
+            Mỗi nhà thám hiểm sở hữu bản đồ 12 rương cổ vật (`3×4`) xáo trộn CSPRNG độc lập với cơ cấu điểm tương đương. Giải manh mối săn Khiên năng lượng chống bẫy và cân não chọn An toàn (`×1.0`) hay Mạo hiểm (`×1.5`).
+          </p>
+          <div class="meta-tags">
+            <span class="meta-tag">🗺️ Lưới Rương 3×4</span>
+            <span class="meta-tag">🛡️ Khiên Hộ Mệnh</span>
+            <span class="meta-tag">🔥 Mạo Hiểm ×1.5</span>
+            <span class="meta-tag">🔒 Ẩn Ô Chưa Mở</span>
+          </div>
+        </div>
+        <div class="launcher-bar">
+          <a href="/treasure-hunt?pin=1003&role=player" class="btn btn-gold" style="padding:8px 14px;font-size:0.84rem">📱 Điện Thoại</a>
+          <a href="/treasure-hunt?pin=1003&role=mc" class="btn btn-outline" style="padding:8px 13px;font-size:0.84rem">🎤 Máy MC</a>
+          <a href="/treasure-hunt?pin=1003&role=led" class="btn btn-outline" style="padding:8px 13px;font-size:0.84rem">📺 LED</a>
+          <button type="button" class="btn btn-outline" style="padding:8px 12px;font-size:0.84rem" onclick="UDIKA.showJoinModal('1003','G03: Cuộc Chiến Kho Báu','/treasure-hunt')">📲 QR</button>
+        </div>
+      </article>
+
+      <!-- GAME G04: RED LIGHT GREEN LIGHT -->
+      <article class="bento-game stagger-item" data-accent="emerald" style="animation-delay:270ms">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+            <div style="display:flex;gap:12px;align-items:center">
+              <div class="game-icon-emblem" style="border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.14)">🚦</div>
+              <div>
+                <div style="font-family:var(--font-mono);font-size:0.74rem;color:#6ee7b7;font-weight:800">GAME G04 • PIN: 1004</div>
+                <h3 style="font-size:1.35rem">BẢN NĂNG SINH TỒN</h3>
+              </div>
+            </div>
+            <span class="badge badge-green" id="status-1004">LOBBY • 0 người</span>
+          </div>
+          <p style="color:var(--text-secondary);font-size:0.9rem;margin-top:12px">
+            Đèn Xanh – Đèn Đỏ 12 pha kịch tính không loại sớm: Chọn chiến thuật Đi bộ (`+10m/s`, phạt `-8m`) hoặc Chạy nước rút (`+15m/s`, phạt `-16m`). Cảm biến nhấn giữ với Hold Lease 600ms tự ngắt an toàn khi mất kết nối.
+          </p>
+          <div class="meta-tags">
+            <span class="meta-tag">🏃 Đi Bộ / Chạy Nhanh</span>
+            <span class="meta-tag">⏱️ Lease 600ms An Toàn</span>
+            <span class="meta-tag">♿ Màu + Chữ + Biểu Tượng</span>
+            <span class="meta-tag">⚖️ Dung Sai Công Bằng</span>
+          </div>
+        </div>
+        <div class="launcher-bar">
+          <a href="/red-light-green-light?pin=1004&role=player" class="btn btn-gold" style="padding:8px 14px;font-size:0.84rem">📱 Điện Thoại</a>
+          <a href="/red-light-green-light?pin=1004&role=mc" class="btn btn-outline" style="padding:8px 13px;font-size:0.84rem">🎤 Máy MC</a>
+          <a href="/red-light-green-light?pin=1004&role=led" class="btn btn-outline" style="padding:8px 13px;font-size:0.84rem">📺 LED</a>
+          <button type="button" class="btn btn-outline" style="padding:8px 12px;font-size:0.84rem" onclick="UDIKA.showJoinModal('1004','G04: Bản Năng Sinh Tồn','/red-light-green-light')">📲 QR</button>
+        </div>
+      </article>
+
+      <!-- GAME G05: PUNCH CALM -->
+      <article class="bento-game stagger-item" data-accent="violet" style="animation-delay:315ms">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+            <div style="display:flex;gap:12px;align-items:center">
+              <div class="game-icon-emblem" style="border-color:rgba(168,85,247,0.5);background:rgba(168,85,247,0.16)">🥊</div>
+              <div>
+                <div style="font-family:var(--font-mono);font-size:0.74rem;color:#d8b4fe;font-weight:800">GAME G05 • AI CAMERA & ARENA</div>
+                <h3 style="font-size:1.35rem">PUNCH CALM – ĐẤM CHO NHẸ LÒNG</h3>
+              </div>
+            </div>
+            <span class="badge badge-cyan">7 CHẾ ĐỘ • CAMERA / CHẠM • ARENA WS</span>
+          </div>
+          <p style="color:var(--text-secondary);font-size:0.92rem;margin-top:12px;max-width:860px">
+            Trò chơi tương tác đấm tay thật qua Camera AI (MediaPipe Pose/Hand chạy trực tiếp trên trình duyệt — hỗ trợ cả găng đấm bốc lẫn tay trần) hoặc chạm/chuột. Tích hợp 7 chế độ chơi, Theme Studio tùy biến thương hiệu sự kiện, đấu trường Arena 1v1 / 2v2 / Team và hệ thống Show Control LED.
+          </p>
+          <div class="meta-tags">
+            <span class="meta-tag">📷 Camera AI MediaPipe</span>
+            <span class="meta-tag">🥊 7 Chế Độ Thử Thách</span>
+            <span class="meta-tag">🏆 Thi Đấu Arena 1v1 / Team</span>
+            <span class="meta-tag">🎨 Theme Studio Sự Kiện</span>
+            <span class="meta-tag">⚡ PWA Offline-Ready</span>
+          </div>
+        </div>
+        <div class="launcher-bar">
+          <a href="/punch-calm/" class="btn btn-gold" style="padding:8px 16px;font-size:0.86rem">🥊 Chơi Ngay</a>
+          <a href="/punch-calm/led" class="btn btn-outline" style="padding:8px 13px;font-size:0.84rem">📺 LED Arena</a>
+          <a href="/punch-calm/control" class="btn btn-outline" style="padding:8px 13px;font-size:0.84rem">🎛️ Show Control</a>
+          <a href="/punch-calm/display" class="btn btn-outline" style="padding:8px 13px;font-size:0.84rem">🖥️ Màn LED Show</a>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <script src="/shared.js"></script>
+  <script>
+    const PIN_ROUTES = {
+      '1001': '/speed-racing',
+      '1002': '/the-last-one',
+      '1003': '/treasure-hunt',
+      '1004': '/red-light-green-light'
+    };
+
+    function pickPresetPin(pin, btn) {
+      UDIKA.playSfx('tick');
+      document.getElementById('quick-pin').value = pin;
+      document.querySelectorAll('.pin-chip').forEach((c) => c.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function quickJoinPin(e) {
+      e.preventDefault();
+      UDIKA.playSfx('boost');
+      const pin = document.getElementById('quick-pin').value.trim();
+      const name = document.getElementById('quick-name').value.trim();
+      const route = PIN_ROUTES[pin] || '/speed-racing';
+      const url = new URL(route, window.location.origin);
+      url.searchParams.set('pin', pin);
+      url.searchParams.set('role', 'player');
+      if (name) url.searchParams.set('name', name);
+      window.location.href = url.toString();
+    }
+
+    let miniSpinning = false;
+    function spinMiniPreview() {
+      if (miniSpinning) return;
+      miniSpinning = true;
+      const drums = document.querySelectorAll('#hero-mini-slot .mini-drum');
+      const target = String(Math.floor(10000 + Math.random() * 89999)).split('');
+      const start = performance.now();
+      const tick = (now) => {
+        const elapsed = now - start;
+        drums.forEach((d, idx) => {
+          const lockAt = 450 + idx * 180;
+          if (elapsed < lockAt) {
+            d.textContent = Math.floor((now / 45 + idx * 3) % 10);
+            d.style.transform = 'scaleY(1.06)';
+          } else {
+            d.textContent = target[idx];
+            d.style.transform = 'scaleY(1)';
+          }
+        });
+        if (Math.random() < 0.35) UDIKA.playSfx('tick');
+        if (elapsed < 1400) {
+          requestAnimationFrame(tick);
+        } else {
+          UDIKA.playSfx('win');
+          miniSpinning = false;
+        }
+      };
+      requestAnimationFrame(tick);
+    }
+
+    async function refreshRoomBadges() {
+      try {
+        const res = await UDIKA.api('/api/health');
+        for (const r of res.rooms || []) {
+          const el = document.getElementById(`status-${r.pin}`);
+          if (el) {
+            el.textContent = `${r.status} • ${r.players} người`;
+          }
+        }
+      } catch (_) {}
+    }
+    refreshRoomBadges();
+    setInterval(refreshRoomBadges, 5000);
+  </script>
+</body>
+</html>

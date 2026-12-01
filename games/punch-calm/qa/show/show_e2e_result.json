@@ -1,0 +1,446 @@
+[
+ {
+  "id": "T01",
+  "name": "Bàn điều khiển tự nhận mã PIN trên máy chủ (localhost), kết nối máy chủ",
+  "result": "PASS",
+  "evidence": {
+   "net": "● Đã kết nối máy chủ"
+  }
+ },
+ {
+  "id": "T02",
+  "name": "Nhận quyền điều khiển (lease)",
+  "result": "PASS",
+  "evidence": {
+   "lease": "🎛 BẠN đang giữ quyền điều khiển"
+  }
+ },
+ {
+  "id": "T03",
+  "name": "Bàn điều khiển thấy màn LED (kích thước, FPS, cảnh báo)",
+  "result": "PASS",
+  "evidence": {
+   "leds": "LED 1920×1080 · 57 fps · chưa toàn màn hình"
+  }
+ },
+ {
+  "id": "T05",
+  "name": "Tải lại bàn điều khiển: giữ quyền điều khiển (cùng tab), LED không đổi",
+  "result": "PASS",
+  "evidence": {
+   "lease": "🎛 BẠN đang giữ quyền điều khiển"
+  }
+ },
+ {
+  "id": "T04",
+  "name": "Sửa tên đội / tiêu đề / logo / mở mọi bảng cài đặt → LED KHÔNG đổi trước TAKE",
+  "result": "PASS",
+  "evidence": {
+   "led_dom_same": true,
+   "led_pixels_same": true
+  }
+ },
+ {
+  "id": "T06",
+  "name": "TAKE phát đúng bản nháp lên LED; tên đội dài thu nhỏ vừa khung (không cắt)",
+  "result": "PASS",
+  "evidence": {
+   "take_to_led_ms": 75,
+   "fits": true
+  }
+ },
+ {
+  "id": "T07",
+  "name": "TAKE lặp lại → không phát lại (revision chương trình không đổi)",
+  "result": "PASS",
+  "evidence": {
+   "before": "Giới thiệu đội · rev 1 · TAKE bởi Kỹ thuật viên",
+   "after": "Giới thiệu đội · rev 1 · TAKE bởi Kỹ thuật viên",
+   "toast": "Đã phát lên LED\nĐã phát lên LED (đã ở trạng thái này)"
+  }
+ },
+ {
+  "id": "T08",
+  "name": "Kỹ thuật viên thứ hai không giành được quyền; sai PIN bị từ chối; màn LED gửi lệnh TAKE bị từ chối",
+  "result": "PASS",
+  "evidence": {
+   "op2_toast": "Người khác đang giữ quyền điều khiển. (Kỹ thuật viên)",
+   "bad_pin": "denied:bad_pin",
+   "display_take": "forbidden"
+  }
+ },
+ {
+  "id": "T09",
+  "name": "Cảnh QR/phòng chờ: mã phòng + QR + người chơi đã sẵn sàng trên LED",
+  "result": "PASS",
+  "evidence": {
+   "code": "201265",
+   "qr": 1
+  }
+ },
+ {
+  "id": "T10",
+  "name": "START từ bàn điều khiển → trận Arena bắt đầu trên mọi máy người chơi",
+  "result": "PASS",
+  "evidence": {
+   "states": [
+    "playing",
+    "playing"
+   ]
+  }
+ },
+ {
+  "id": "T11",
+  "name": "Điểm & đồng hồ trận đang phát tự cập nhật trên LED (không cần TAKE)",
+  "result": "PASS",
+  "evidence": {
+   "t1": "280|395",
+   "t2": "610|935"
+  }
+ },
+ {
+  "id": "T12",
+  "name": "Chuyển cảnh (Xếp hạng) khi đang chơi: trận, điểm, đồng hồ vẫn chạy trên máy người chơi",
+  "result": "PASS",
+  "evidence": {
+   "score_before": [
+    995,
+    740
+   ],
+   "score_after": [
+    1265,
+    1090
+   ],
+   "states": [
+    "playing",
+    "playing"
+   ]
+  }
+ },
+ {
+  "id": "T13",
+  "name": "GIỮ HÌNH: LED đứng yên, trận vẫn chạy; bỏ giữ → LED cập nhật điểm mới nhất",
+  "result": "PASS",
+  "evidence": {
+   "frozen_same": true,
+   "pixels_same": true,
+   "after_unfreeze_changed": true,
+   "players": [
+    "playing",
+    "playing"
+   ]
+  }
+ },
+ {
+  "id": "T14",
+  "name": "BLACKOUT che LED, không dừng trận; khôi phục đúng cảnh đang phát",
+  "result": "PASS",
+  "evidence": {
+   "black": true,
+   "restored": true,
+   "scene": "gameplay",
+   "score_grew": true
+  }
+ },
+ {
+  "id": "T15",
+  "name": "PAUSE dừng trận trên mọi máy (không cộng điểm), LED báo TẠM DỪNG; RESUME chơi tiếp sau đếm ngược",
+  "result": "PASS",
+  "evidence": {
+   "paused": [
+    "paused",
+    "paused"
+   ],
+   "score_frozen": true,
+   "resumed": [
+    "playing",
+    "playing"
+   ]
+  }
+ },
+ {
+  "id": "T16",
+  "name": "Đóng bàn điều khiển giữa trận → LED vẫn cập nhật trận",
+  "result": "PASS",
+  "evidence": {
+   "before": "1.790|2.075",
+   "after": "1.940|2.255"
+  }
+ },
+ {
+  "id": "T16b",
+  "name": "Mở lại bàn điều khiển (tab mới) → quyền đã được trả khi đóng tab, nhận lại ngay",
+  "result": "PASS",
+  "evidence": {
+   "lease": "🎛 BẠN đang giữ quyền điều khiển"
+  }
+ },
+ {
+  "id": "T17",
+  "name": "KẾT THÚC cần xác nhận 2 bước: lần 1 trận vẫn chạy, lần 2 mới kết thúc",
+  "result": "PASS",
+  "evidence": {
+   "after_first": [
+    "playing",
+    "playing"
+   ],
+   "after_confirm": [
+    "over",
+    "over"
+   ]
+  }
+ },
+ {
+  "id": "T18",
+  "name": "Kết quả hiện 'CHỜ TRỌNG TÀI XÁC NHẬN'; VINH DANH bị chặn khi chưa xác nhận",
+  "result": "PASS",
+  "evidence": {
+   "led": "KẾT QUẢ\nGIẢI ĐẤU UDIKA 2026\n1\nLan Anh\n2.510\n2\nMinh Quân\n2.110\nKẾT QUẢ TẠM — CHỜ TRỌNG TÀI XÁC NHẬN",
+   "toast": "Đã phát lên LED\nVinh danh cần trọng tài XÁC NHẬN kết quả trước."
+  }
+ },
+ {
+  "id": "T19",
+  "name": "Trọng tài xác nhận → kết quả CHÍNH THỨC; VINH DANH đúng người điểm cao nhất (điểm do game tính)",
+  "result": "PASS",
+  "evidence": {
+   "local_scores": [
+    2510,
+    2110
+   ],
+   "champion_expected": "Lan Anh",
+   "honor": "VINH DANH\n🏆 VÔ ĐỊCH\nLan Anh\n2.510 điểm\n2\nMinh Quân\n2.110"
+  }
+ },
+ {
+  "id": "T20",
+  "name": "Máy chủ khởi động lại → LED tự kết nối lại, giữ đúng cảnh đã phát và kết quả đã chốt",
+  "result": "PASS",
+  "evidence": {
+   "scene": "honor"
+  }
+ },
+ {
+  "id": "T21",
+  "name": "Tiếng Anh + tỉ lệ 21:9 / 32:9 / 4:3 / tuỳ chỉnh: đúng khung, chữ không bị cắt",
+  "result": "PASS",
+  "evidence": {
+   "21:9": {
+    "viewport": [
+     2560,
+     1080
+    ],
+    "box": [
+     2520,
+     1080
+    ],
+    "fit": true
+   },
+   "32:9": {
+    "viewport": [
+     3840,
+     1080
+    ],
+    "box": [
+     3840,
+     1080
+    ],
+    "fit": true
+   },
+   "4:3": {
+    "viewport": [
+     1024,
+     768
+    ],
+    "box": [
+     1024,
+     768
+    ],
+    "fit": true
+   },
+   "custom": {
+    "viewport": [
+     1920,
+     1080
+    ],
+    "box": [
+     1920,
+     1080
+    ],
+    "fit": true
+   }
+  }
+ },
+ {
+  "id": "T22",
+  "name": "SOLO trên LED — 7 trò: game thật chạy trong cửa sổ LED, START/KẾT THÚC từ bàn điều khiển, MỖI TRÒ CÓ ĐIỂM THẬT (>0), không menu/hộp thoại trên LED",
+  "result": "PASS",
+  "evidence": {
+   "clown": {
+    "clicks": 48,
+    "state": "over",
+    "game": "clown",
+    "final": {
+     "score": 107,
+     "hits": 7,
+     "maxCombo": 2,
+     "acc": 88,
+     "name": "Khách 01",
+     "at": 1796090848765,
+     "roundId": "rmx42404da5rv"
+    },
+    "menus_hidden": true
+   },
+   "smash": {
+    "clicks": 46,
+    "state": "over",
+    "game": "smash",
+    "final": {
+     "score": 1245,
+     "hits": 46,
+     "maxCombo": 46,
+     "acc": 100,
+     "name": "Khách 01",
+     "at": 1796090865440,
+     "roundId": "rmx424dbzfiky"
+    },
+    "menus_hidden": true
+   },
+   "switch_during_bag": {
+    "state": "playing",
+    "time_before": 9191,
+    "time_after": 7959
+   },
+   "bag": {
+    "clicks": 17,
+    "state": "over",
+    "game": "bag",
+    "final": {
+     "score": 295,
+     "hits": 16,
+     "maxCombo": 16,
+     "acc": 100,
+     "name": "Khách 01",
+     "at": 1796090882332,
+     "roundId": "rmx424q848ge1"
+    },
+    "menus_hidden": true
+   },
+   "rush": {
+    "clicks": 6,
+    "state": "over",
+    "game": "rush",
+    "final": {
+     "score": 180,
+     "hits": 6,
+     "maxCombo": 6,
+     "acc": 86,
+     "name": "Khách 01",
+     "at": 1796090900082,
+     "roundId": "rmx4253kp1t0c"
+    },
+    "menus_hidden": true
+   },
+   "hunt": {
+    "clicks": 49,
+    "state": "over",
+    "game": "hunt",
+    "final": {
+     "score": 40,
+     "hits": 4,
+     "maxCombo": 1,
+     "acc": 100,
+     "name": "Khách 01",
+     "at": 1796090916954,
+     "roundId": "rmx425h01z1gp"
+    },
+    "menus_hidden": true
+   },
+   "dodge": {
+    "clicks": 51,
+    "state": "over",
+    "game": "dodge",
+    "final": {
+     "score": 60,
+     "hits": 6,
+     "maxCombo": 6,
+     "acc": 75,
+     "name": "Khách 01",
+     "at": 1796090933968,
+     "roundId": "rmx425u6tj6bc"
+    },
+    "menus_hidden": true
+   },
+   "boss": {
+    "clicks": 17,
+    "state": "over",
+    "game": "boss",
+    "final": {
+     "score": 295,
+     "hits": 17,
+     "maxCombo": 17,
+     "acc": 100,
+     "name": "Khách 01",
+     "at": 1796090950893,
+     "roundId": "rmx42679f4rgm"
+    },
+    "menus_hidden": true
+   }
+  }
+ },
+ {
+  "id": "T23",
+  "name": "SOLO: chuyển cảnh giữa ván → game, đồng hồ vẫn chạy bên dưới",
+  "result": "PASS",
+  "evidence": {
+   "state": "playing",
+   "time_before": 9191,
+   "time_after": 7959
+  }
+ },
+ {
+  "id": "T24",
+  "name": "Kết quả SOLO lên LED bằng TAKE (điểm do game tính)",
+  "result": "PASS",
+  "evidence": {
+   "final": {
+    "score": 295,
+    "hits": 17,
+    "maxCombo": 17,
+    "acc": 100,
+    "name": "Khách 01",
+    "at": 1796090950893,
+    "roundId": "rmx42679f4rgm"
+   },
+   "led": "KẾT QUẢ\nGIẢI ĐẤU UDIKA 2026\n–\nKhách 01\n295"
+  }
+ },
+ {
+  "id": "T25",
+  "name": "Âm thanh: bàn điều khiển/PREVIEW không phát tiếng (0 AudioContext, 0 media có tiếng); TẮT TIẾNG từ bàn điều khiển",
+  "result": "PASS",
+  "evidence": {
+   "control_audiocontexts": 0,
+   "control_media_with_sound": 0
+  }
+ },
+ {
+  "id": "T26",
+  "name": "Mở lại / tải lại cửa sổ LED → hiện lại đúng cảnh đang phát (không cần thao tác)",
+  "result": "PASS",
+  "evidence": {
+   "before": "result",
+   "after": "result"
+  }
+ },
+ {
+  "id": "T27",
+  "name": "LED: không con trỏ, không lỗi JS ở mọi cửa sổ, không gọi ra Internet",
+  "result": "PASS",
+  "evidence": {
+   "cursor": "none",
+   "errors": {},
+   "external": []
+  }
+ }
+]

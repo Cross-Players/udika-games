@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>PUNCH CALM ARENA — Màn hình LED</title>
+    <link rel="stylesheet" href="/src/style-fonts.css" />
+    <link rel="icon" href="/icons/favicon-32.png" />
+    <style>
+      :root { --gold: #ffcc29; color-scheme: dark; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: #07051a; color: #fff; font-family: "Montserrat", "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif; overflow: hidden; }
+      body { background: radial-gradient(90% 70% at 50% -10%, #3b1c8c 0%, transparent 60%), radial-gradient(60% 60% at 100% 100%, #1b2d7a 0%, transparent 60%), #07051a; }
+      .led { height: 100%; display: grid; grid-template-rows: auto 1fr auto; padding: 2.2vmin 3vmin; gap: 1.6vmin; }
+      header { display: flex; align-items: center; gap: 2vmin; }
+      .ev-logo { height: 9vmin; max-width: 24vmin; object-fit: contain; background: #fff; border-radius: 1.2vmin; padding: .6vmin; margin-right: 2vmin; }
+      .brand { font-weight: 900; font-size: 4.2vmin; letter-spacing: .04em; background: linear-gradient(180deg, #fff6c7, #ffcc29 60%, #f59e0b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .ev { font-weight: 700; font-size: 2.4vmin; opacity: .85; }
+      .clock { margin-left: auto; font-weight: 900; font-size: 6.4vmin; font-variant-numeric: tabular-nums; color: var(--gold); text-shadow: 0 0 2vmin rgba(255, 204, 41, .4); }
+      .clock.hot { color: #ff4262; text-shadow: 0 0 3vmin rgba(255, 66, 98, .7); animation: p .9s infinite; }
+      @keyframes p { 50% { transform: scale(1.06); } }
+      .state { padding: .6vmin 1.6vmin; border-radius: 99px; background: rgba(255,255,255,.1); font-weight: 800; font-size: 2vmin; letter-spacing: .1em; }
+      main { display: grid; grid-template-columns: 1fr auto; gap: 3vmin; min-height: 0; }
+      .board { display: grid; align-content: start; gap: 1.2vmin; min-height: 0; overflow: hidden; }
+      .row { --c: #6d5cff; display: grid; grid-template-columns: 7vmin 1fr 22vmin; align-items: center; gap: 2vmin; padding: 1.2vmin 2vmin; border-radius: 2vmin; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, #120c30), #120c30); border: .25vmin solid color-mix(in srgb, var(--c) 70%, transparent); position: relative; overflow: hidden; transition: transform .4s; }
+      .row .bar { position: absolute; inset: auto 0 0 0; height: .6vmin; background: var(--c); transform-origin: left; transition: transform .4s ease-out; }
+      .rk { font-size: 4.4vmin; font-weight: 900; text-align: center; color: var(--gold); }
+      .nm { font-size: 3.6vmin; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .nm small { display: block; font-size: 1.8vmin; opacity: .75; font-weight: 600; }
+      .sc { font-size: 5vmin; font-weight: 900; text-align: right; font-variant-numeric: tabular-nums; }
+      .row.off { opacity: .55; }
+      .lead { font-size: 3vmin; font-weight: 800; text-align: center; }
+      aside { display: grid; gap: 1.4vmin; justify-items: center; align-content: start; width: 34vmin; }
+      .qr { width: 30vmin; background: #fff; border-radius: 2vmin; overflow: hidden; }
+      .qr svg { display: block; width: 100%; }
+      .code { font-size: 6vmin; font-weight: 900; letter-spacing: .1em; color: var(--gold); }
+      .hint { font-size: 2vmin; opacity: .8; text-align: center; font-weight: 600; }
+      footer { display: flex; justify-content: space-between; font-size: 1.8vmin; opacity: .6; font-weight: 600; }
+      .join { display: grid; gap: 2vmin; place-items: center; align-content: center; height: 100%; }
+      .join input { font: 900 6vmin inherit; width: 40vmin; text-align: center; letter-spacing: .2em; border-radius: 2vmin; border: .3vmin solid #ffcc29; background: #120c30; color: #fff; padding: 1vmin; }
+      .join button { font: 800 3vmin inherit; padding: 1.4vmin 4vmin; border-radius: 2vmin; border: 0; background: #ffcc29; color: #2a1600; cursor: pointer; }
+      .podium { display: flex; justify-content: center; align-items: end; gap: 3vmin; margin: 1vmin 0 2vmin; }
+      .pd { display: grid; justify-items: center; gap: .6vmin; font-weight: 900; }
+      .pd .blk { width: 22vmin; border-radius: 1.6vmin 1.6vmin 0 0; display: grid; place-items: center; font-size: 6vmin; background: linear-gradient(180deg, var(--c, #ffcc29), color-mix(in srgb, var(--c, #ffcc29) 50%, #000)); }
+      .pd .n { font-size: 3vmin; max-width: 24vmin; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .pd .s { font-size: 3.4vmin; color: var(--gold); }
+      .net { color: #ffb4c0; }
+      @media (max-aspect-ratio: 1/1) { main { grid-template-columns: 1fr; } aside { display: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="led" class="led"></div>
+    <script type="module" src="/src/mp/led.ts"></script>
+  </body>
+</html>

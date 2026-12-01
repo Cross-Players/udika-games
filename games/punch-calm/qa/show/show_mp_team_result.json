@@ -1,0 +1,146 @@
+[
+ {
+  "id": "team-1",
+  "name": "LED: phòng chờ có QR + mã phòng + đủ người đã sẵn sàng",
+  "result": "PASS",
+  "evidence": {
+   "code": "222559"
+  }
+ },
+ {
+  "id": "team-2",
+  "name": "Tắt tiếng máy người chơi từ bàn điều khiển (dùng loa sân khấu)",
+  "result": "PASS",
+  "evidence": {
+   "muted": [
+    true,
+    true,
+    true,
+    true
+   ]
+  }
+ },
+ {
+  "id": "team-3",
+  "name": "START từ bàn điều khiển → mọi máy vào trận",
+  "result": "PASS",
+  "evidence": {
+   "states": [
+    "playing",
+    "playing",
+    "playing",
+    "playing"
+   ]
+  }
+ },
+ {
+  "id": "team-4",
+  "name": "PAUSE dừng mọi máy, không cộng điểm khi dừng; RESUME chơi tiếp",
+  "result": "PASS",
+  "evidence": {
+   "paused": [
+    "paused",
+    "paused",
+    "paused",
+    "paused"
+   ],
+   "điểm_đứng_yên": true,
+   "resumed": [
+    "playing",
+    "playing",
+    "playing",
+    "playing"
+   ]
+  }
+ },
+ {
+  "id": "team-5",
+  "name": "KẾT THÚC 2 bước: lần 1 trận vẫn chạy; lần 2 kết thúc; điểm máy chủ = điểm cuối trên từng máy",
+  "result": "PASS",
+  "evidence": {
+   "sau_lần_1": [
+    "playing",
+    "playing",
+    "playing",
+    "playing"
+   ],
+   "trên_máy": {
+    "Lan Anh": 985,
+    "Minh Quân": 635,
+    "Thu Hà": 610,
+    "Đức Huy": 575
+   },
+   "máy_chủ": [
+    [
+     "Lan Anh",
+     985,
+     1,
+     "ok"
+    ],
+    [
+     "Minh Quân",
+     635,
+     2,
+     "ok"
+    ],
+    [
+     "Thu Hà",
+     610,
+     3,
+     "ok"
+    ],
+    [
+     "Đức Huy",
+     575,
+     4,
+     "ok"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "team-6",
+  "name": "2 vs 2: điểm đội = tổng điểm hai thành viên; xếp hạng đội đúng",
+  "result": "PASS",
+  "evidence": {
+   "teams": [
+    {
+     "id": "T1",
+     "name": "Team Blue",
+     "score": 1595,
+     "rank": 1
+    },
+    {
+     "id": "T2",
+     "name": "Team Red",
+     "score": 1210,
+     "rank": 2
+    }
+   ],
+   "tổng_tính_lại": {
+    "T1": 1595,
+    "T2": 1210
+   }
+  }
+ },
+ {
+  "id": "team-7",
+  "name": "Vinh danh: bị chặn trước khi trọng tài xác nhận; sau xác nhận hiện đúng (đồng) vô địch",
+  "result": "PASS",
+  "evidence": {
+   "vô_địch": [
+    "Team Blue"
+   ],
+   "led": "VINH DANH\n🏆 VÔ ĐỊCH\nTeam Blue\n1.595 điểm\n2\nTeam Red\n1.210"
+  }
+ },
+ {
+  "id": "team-8",
+  "name": "Không gọi ra Internet, không lỗi JavaScript",
+  "result": "PASS",
+  "evidence": {
+   "ext": [],
+   "errs": {}
+  }
+ }
+]

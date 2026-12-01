@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="emerald-premium">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G04: BẢN NĂNG SINH TỒN – Red Light, Green Light | UDIKA STUDIO</title>
+  <link rel="stylesheet" href="/shared.css" />
+  <style>
+    /* Colorblind-Safe Geometric Pattern Signal Totem (WCAG + game-ui-design) */
+    .signal-totem {
+      padding: 22px 18px;
+      border-radius: 22px;
+      text-align: center;
+      font-family: var(--font-display);
+      font-weight: 800;
+      margin-bottom: 16px;
+      border: 3px solid rgba(255, 255, 255, 0.2);
+      position: relative;
+      overflow: hidden;
+      transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    }
+    .signal-GREEN {
+      background:
+        repeating-linear-gradient(90deg, rgba(16, 185, 129, 0.08) 0 16px, transparent 16px 32px),
+        radial-gradient(circle at 50% 30%, rgba(16, 185, 129, 0.42), rgba(4, 47, 36, 0.94));
+      border-color: #34d399;
+      color: #a7f3d0;
+      box-shadow: 0 0 36px rgba(16, 185, 129, 0.42);
+    }
+    .signal-RED {
+      background:
+        repeating-linear-gradient(45deg, rgba(239, 68, 68, 0.16) 0 12px, transparent 12px 24px),
+        radial-gradient(circle at 50% 30%, rgba(239, 68, 68, 0.45), rgba(48, 8, 12, 0.96));
+      border-color: #f87171;
+      color: #fecaca;
+      box-shadow: 0 0 36px rgba(239, 68, 68, 0.45);
+    }
+    .signal-PREPARE,
+    .signal-WAITING {
+      background: radial-gradient(circle at 50% 30%, rgba(245, 158, 11, 0.3), rgba(24, 18, 8, 0.94));
+      border-color: #fbbf24;
+      color: #fde68a;
+    }
+
+    /* Speed Strategy Cards */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .mode-card {
+      padding: 13px 10px;
+      border-radius: var(--r-md);
+      background: var(--bg-inset);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-family: var(--font-sans);
+      font-weight: 800;
+      cursor: pointer;
+      transition: all var(--dur-micro) var(--ease-spring);
+    }
+    .mode-card.active {
+      border-color: var(--emerald-bright);
+      background: rgba(16, 185, 129, 0.22);
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.3);
+      transform: translateY(-2px);
+    }
+    .mode-card:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Biometric Thumb-Hold Pad */
+    @keyframes holdPulse {
+      0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65), 0 12px 32px rgba(16, 185, 129, 0.4); }
+      70% { box-shadow: 0 0 0 18px rgba(52, 211, 153, 0), 0 12px 32px rgba(16, 185, 129, 0.4); }
+      100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0), 0 12px 32px rgba(16, 185, 129, 0.4); }
+    }
+    .biometric-pad {
+      width: 100%;
+      height: 184px;
+      border-radius: 26px;
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: 800;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(52, 211, 153, 0.25), transparent 65%),
+        linear-gradient(180deg, #059669 0%, #064e3b 100%);
+      color: #fff;
+      border: 3px solid #6ee7b7;
+      box-shadow: 0 8px 0 #022c22, 0 16px 38px rgba(16, 185, 129, 0.35);
+      cursor: pointer;
+      user-select: none;
+      touch-action: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transform-origin: center bottom;
+      transition: transform 90ms var(--ease-spring), background 120ms ease;
+    }
+    .biometric-pad.holding {
+      transform: translateY(5px) scale(0.97);
+      background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+      animation: holdPulse 0.9s infinite;
+    }
+
+    /* LED Sprint Field */
+    .arena-field {
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 25%),
+        linear-gradient(180deg, #041d15 0%, #071318 100%);
+      border: 2px solid rgba(16, 185, 129, 0.35);
+      border-radius: var(--r-lg);
+      padding: 18px;
+    }
+    .runner-lane {
+      display: grid;
+      grid-template-columns: 42px 200px 1fr 100px;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 12px;
+      margin-bottom: 8px;
+      background: rgba(0, 0, 0, 0.32);
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    @media (max-width: 720px) {
+      .runner-lane { grid-template-columns: 36px 120px 1fr 80px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <a href="/" class="brand-logo">
+        <span class="brand-badge">G04</span>
+        <span>BẢN NĂNG SINH TỒN • PIN: <strong id="hdr-pin">1004</strong></span>
+      </a>
+      <span class="badge badge-green" id="hdr-status">LOBBY</span>
+    </div>
+
+    <div class="role-switcher" role="tablist">
+      <button class="role-btn active" data-role="player" onclick="setRole('player')">📱 Điện Thoại</button>
+      <button class="role-btn" data-role="mc" onclick="setRole('mc')">🎤 Máy MC</button>
+      <button class="role-btn" data-role="led" onclick="setRole('led')">📺 Màn Hình LED</button>
+      <button class="role-btn" data-role="tech" onclick="setRole('tech')">📈 Kỹ Thuật</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. MOBILE REFLEX PAD -->
+    <section id="view-player" style="max-width:520px;margin:0 auto">
+      <div id="join-card" class="card">
+        <div class="badge badge-green" style="margin-bottom:10px">REFLEX ARENA • 12 PHA</div>
+        <h2 style="margin-bottom:14px">🚦 Vào Vạch Xuất Phát Đèn Xanh – Đèn Đỏ</h2>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div>
+            <label for="inp-code">Mã Nhân Viên / Số Áo</label>
+            <input type="text" id="inp-code" placeholder="VD: NV04" />
+          </div>
+          <div>
+            <label for="inp-name">Họ và Tên</label>
+            <input type="text" id="inp-name" placeholder="VD: Lê Hoàng C" />
+          </div>
+          <button class="btn btn-gold" style="padding:13px;font-size:1rem" onclick="joinGame()">🚀 Sẵn Sàng Phản Xạ</button>
+        </div>
+      </div>
+
+      <div id="play-card" class="card" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div>
+            <div style="font-family:var(--font-display);font-weight:800;font-size:1.15rem" id="p-name">Chiến Binh</div>
+            <div style="font-family:var(--font-mono);font-size:0.76rem;color:var(--text-muted)">
+              Pha <strong id="p-phase">0/12</strong> • Vi phạm: <strong style="color:var(--crimson-bright)" id="p-pen">0</strong>
+            </div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-family:var(--font-display);font-size:1.7rem;font-weight:800;color:var(--emerald-bright)" id="p-dist">0.0 m</div>
+            <div style="font-family:var(--font-mono);font-size:0.74rem;color:var(--text-muted)">Quãng đường tích lũy</div>
+          </div>
+        </div>
+
+        <!-- Accessible Signal Totem (Color + Pattern + Icon + Text) -->
+        <div id="p-signal-box" class="signal-totem signal-WAITING" role="status" aria-live="assertive">
+          <div style="font-size:2.7rem;line-height:1" id="p-signal-icon">⏱️</div>
+          <div style="font-size:1.35rem;margin-top:6px" id="p-signal-text">CHỜ MC KHỞI ĐỘNG</div>
+        </div>
+
+        <!-- Speed Strategy Switch -->
+        <div style="font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:var(--text-secondary);margin-bottom:6px">
+          ⚡ CHỌN TỐC ĐỘ TRƯỚC PHA XANH (KHÓA KHI ĐÈN ĐỎ):
+        </div>
+        <div class="mode-switch">
+          <button class="mode-card active" id="mode-WALK" onclick="selectMode('WALK')">
+            <div style="font-size:1rem">🚶 ĐI BỘ AN TOÀN</div>
+            <div style="font-family:var(--font-mono);font-size:0.74rem;color:var(--text-muted);margin-top:3px">+10m/s • Phạt -8m</div>
+          </button>
+          <button class="mode-card" id="mode-RUN" onclick="selectMode('RUN')">
+            <div style="font-size:1rem">🏃 CHẠY BỨT TỐC</div>
+            <div style="font-family:var(--font-mono);font-size:0.74rem;color:var(--text-muted);margin-top:3px">+15m/s • Phạt -16m</div>
+          </button>
+        </div>
+
+        <!-- Biometric Hold Core -->
+        <button class="biometric-pad" id="btn-hold">
+          <span style="font-size:2.3rem" id="btn-hold-icon">👣</span>
+          <span id="btn-hold-label">NHẤN & GIỮ ĐỂ TIẾN LÊN KHI ĐÈN XANH</span>
+          <span style="font-family:var(--font-mono);font-size:0.75rem;opacity:0.88">
+            THẢ TAY NGAY KHI ĐÈN ĐỎ ✋ • LEASE AN TOÀN 600MS
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. MC CONTROL VIEW -->
+    <section id="view-mc" style="display:none">
+      <div class="card" style="margin-bottom:20px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px">
+          <div>
+            <h2>🎤 Bàn Điều Khiển MC – ĐÈN XANH ĐÈN ĐỎ (PIN: <span id="mc-pin">1004</span>)</h2>
+            <p style="color:var(--text-secondary);font-size:0.88rem;margin-top:4px">
+              12 pha Xanh (3–5s) – Đỏ (2–3s). Không loại sớm, mọi người chơi tới pha cuối cùng!
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-outline" onclick="UDIKA.showJoinModal(pin, 'G04: Bản Năng Sinh Tồn', '/red-light-green-light')">📲 QR Tham Gia</button>
+            <button class="btn btn-outline" onclick="sendCmd('SEED_DEMO', {count: 12})">🤖 +12 Người Mô Phỏng</button>
+            <button class="btn btn-outline" onclick="sendCmd('LOCK_READY')">🔒 Khóa Danh Sách</button>
+            <button class="btn btn-gold" onclick="sendCmd('START_GAME')">🚦 BẮT ĐẦU GAME</button>
+            <button class="btn btn-outline" onclick="sendCmd('PAUSE_GAME')">⏸️ Pause</button>
+            <button class="btn btn-outline" onclick="sendCmd('RESUME_GAME')">▶️ Resume</button>
+            <button class="btn btn-outline" onclick="sendCmd('INVALIDATE_ROUND')">🔄 Hủy Pha (Nếu Mạng Trễ)</button>
+            <button class="btn btn-emerald" onclick="sendCmd('PUBLISH_RESULTS')">🏆 Công Bố Bảng Vàng</button>
+            <button class="btn btn-red" onclick="sendCmd('EMERGENCY_STOP')">🛑 Dừng Khẩn Cấp</button>
+            <button class="btn btn-outline" onclick="sendCmd('RESET_ROOM')">♻️ Ván Mới</button>
+            <a id="mc-export-link" href="/api/rooms/1004/export.csv" class="btn btn-emerald">📥 Xuất CSV</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. LED ARENA VIEW -->
+    <section id="view-led" style="display:none">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:18px">
+          <div>
+            <span class="badge badge-green" id="led-phase-badge">PHA 0 / 12</span>
+            <h2 style="font-size:clamp(1.5rem, 2.8vw, 2.2rem);margin-top:6px">BẢN NĂNG SINH TỒN – SÂN ĐẤU TOP 10</h2>
+          </div>
+          <div id="led-signal-pill" class="signal-totem signal-WAITING" style="margin:0;padding:12px 28px;font-size:1.3rem">
+            ⏱️ CHỜ TÍN HIỆU
+          </div>
+        </div>
+
+        <div class="arena-field" id="led-runners-list"></div>
+      </div>
+    </section>
+
+    <!-- 4. TECH VIEW -->
+    <section id="view-tech" style="display:none">
+      <div class="card">
+        <h3>📈 Giám Sát Kỹ Thuật & Nhật Ký Phòng Chơi</h3>
+        <div id="tech-audit" style="font-family:var(--font-mono);font-size:0.8rem;margin-top:12px;max-height:360px;overflow-y:auto"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/shared.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const pin = params.get('pin') || '1004';
+    let role = params.get('role') || 'player';
+    let sessionToken = localStorage.getItem(`udika_ses_${pin}`) || null;
+    let roomSnap = null;
+    let isHoldingLocal = false;
+    let renewTimer = null;
+    let activePhaseHeld = 0;
+    let lastSignal = null;
+
+    document.getElementById('hdr-pin').textContent = pin;
+    document.getElementById('mc-pin').textContent = pin;
+    document.getElementById('mc-export-link').href = `/api/rooms/${pin}/export.csv`;
+    if (params.get('name')) document.getElementById('inp-name').value = params.get('name');
+
+    function setRole(r) {
+      role = r;
+      document.querySelectorAll('.role-btn').forEach((b) => b.classList.toggle('active', b.dataset.role === r));
+      document.getElementById('view-player').style.display = r === 'player' ? 'block' : 'none';
+      document.getElementById('view-mc').style.display = r === 'mc' ? 'block' : 'none';
+      document.getElementById('view-led').style.display = r === 'led' || r === 'mc' ? 'block' : 'none';
+      document.getElementById('view-tech').style.display = r === 'tech' ? 'block' : 'none';
+      if (roomSnap) renderRoom();
+    }
+
+    function connectRoomStream() {
+      const url = `/api/rooms/${pin}/stream${sessionToken ? `?sessionToken=${encodeURIComponent(sessionToken)}` : ''}`;
+      const es = new EventSource(url);
+      es.addEventListener('room.state', (e) => {
+        const nextSnap = JSON.parse(e.data);
+        if (roomSnap && nextSnap.gameData.currentPhase !== roomSnap.gameData.currentPhase) {
+          stopHoldLocal(false);
+        }
+        if (nextSnap.gameData.signal !== lastSignal) {
+          lastSignal = nextSnap.gameData.signal;
+          if (lastSignal === 'GREEN') { UDIKA.playSfx('green'); UDIKA.haptic(25); }
+          if (lastSignal === 'RED') { UDIKA.playSfx('alert'); UDIKA.haptic([35, 30, 35]); }
+        }
+        roomSnap = nextSnap;
+        renderRoom();
+      });
+      es.onerror = () => setTimeout(connectRoomStream, 3000);
+    }
+
+    async function joinGame() {
+      try {
+        const code = document.getElementById('inp-code').value.trim() || `RUNNER_${Math.floor(100 + Math.random() * 899)}`;
+        const name = document.getElementById('inp-name').value.trim() || `Chiến Binh ${code}`;
+        const res = await UDIKA.api(`/api/rooms/${pin}/join`, 'POST', { code, name, sessionToken });
+        sessionToken = res.sessionToken;
+        localStorage.setItem(`udika_ses_${pin}`, sessionToken);
+        roomSnap = res.snapshot;
+        UDIKA.playSfx('green');
+        connectRoomStream();
+        renderRoom();
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function selectMode(mode) {
+      if (!sessionToken || !roomSnap) return;
+      try {
+        UDIKA.playSfx('tick');
+        const res = await UDIKA.api(`/api/rooms/${pin}/action`, 'POST', {
+          sessionToken,
+          epoch: roomSnap.epoch,
+          actionId: `MODE_${Date.now()}_${mode}`,
+          type: 'mode.select',
+          payload: { mode }
+        });
+        roomSnap = res.snapshot;
+        renderRoom();
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function sendMotion(type) {
+      if (!sessionToken || !roomSnap || roomSnap.status !== 'RUNNING') return;
+      try {
+        const res = await UDIKA.api(`/api/rooms/${pin}/action`, 'POST', {
+          sessionToken,
+          epoch: roomSnap.epoch,
+          actionId: `MOT_${type}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          type,
+          payload: {}
+        });
+        if (res.ack && res.ack.penaltyApplied > 0) {
+          UDIKA.playSfx('penalty');
+          UDIKA.haptic([60, 40, 80]);
+          UDIKA.shakeElement(document.getElementById('play-card'), 0.7);
+          UDIKA.spawnFloatingText(document.getElementById('btn-hold'), `-${res.ack.penaltyApplied}m PHẠT ĐÈN ĐỎ!`, 'loss');
+          UDIKA.toast(`Phạt vi phạm Đèn Đỏ: -${res.ack.penaltyApplied}m!`, 'error');
+        }
+      } catch (_) {}
+    }
+
+    function startHoldLocal(e) {
+      if (e) e.preventDefault();
+      if (!roomSnap || roomSnap.status !== 'RUNNING') return;
+      isHoldingLocal = true;
+      activePhaseHeld = roomSnap.gameData.currentPhase;
+      document.getElementById('btn-hold').classList.add('holding');
+      document.getElementById('btn-hold-label').textContent = '⚡ ĐANG DI CHUYỂN... THẢ TAY KHI ĐÈN ĐỎ!';
+      UDIKA.playSfx('tick');
+      UDIKA.haptic(18);
+      sendMotion('motion.start');
+      if (renewTimer) clearInterval(renewTimer);
+      renewTimer = setInterval(() => {
+        if (!isHoldingLocal || !roomSnap || roomSnap.gameData.currentPhase !== activePhaseHeld) {
+          stopHoldLocal(false);
+          return;
+        }
+        sendMotion('motion.renew');
+      }, 200);
+    }
+
+    function stopHoldLocal(notifyServer = true) {
+      if (!isHoldingLocal && !renewTimer) return;
+      isHoldingLocal = false;
+      if (renewTimer) {
+        clearInterval(renewTimer);
+        renewTimer = null;
+      }
+      const btn = document.getElementById('btn-hold');
+      if (btn) btn.classList.remove('holding');
+      const lbl = document.getElementById('btn-hold-label');
+      if (lbl) lbl.textContent = 'NHẤN & GIỮ ĐỂ TIẾN LÊN KHI ĐÈN XANH';
+      if (notifyServer) sendMotion('motion.stop');
+    }
+
+    const holdBtn = document.getElementById('btn-hold');
+    holdBtn.addEventListener('pointerdown', startHoldLocal);
+    ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave'].forEach((evt) => {
+      holdBtn.addEventListener(evt, () => stopHoldLocal(true));
+    });
+    ['blur', 'pagehide'].forEach((evt) => {
+      window.addEventListener(evt, () => stopHoldLocal(true));
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopHoldLocal(true);
+    });
+
+    async function sendCmd(command, payload = {}) {
+      try {
+        const res = await UDIKA.api(`/api/rooms/${pin}/command`, 'POST', { command, payload });
+        roomSnap = res.snapshot;
+        renderRoom();
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    function renderRoom() {
+      if (!roomSnap) return;
+      const gd = roomSnap.gameData;
+      document.getElementById('hdr-status').textContent = roomSnap.status;
+
+      const sigIcons = { GREEN: '👣 ĐI NGAY', RED: '✋ DỪNG LẠI', PREPARE: '⏱️ CHUẨN BỊ', WAITING: '⏱️ SẴN SÀNG' };
+
+      if (roomSnap.me) {
+        document.getElementById('join-card').style.display = 'none';
+        document.getElementById('play-card').style.display = 'block';
+        const rg = roomSnap.me.redGreen;
+        document.getElementById('p-name').textContent = roomSnap.me.name;
+        document.getElementById('p-phase').textContent = `${gd.currentPhase}/${gd.totalPhases}`;
+        document.getElementById('p-pen').textContent = rg.penalties;
+        document.getElementById('p-dist').textContent = `${rg.distance.toFixed(1)} m`;
+
+        const sb = document.getElementById('p-signal-box');
+        sb.className = `signal-totem signal-${gd.signal}`;
+        document.getElementById('p-signal-icon').textContent = sigIcons[gd.signal] || '⏱️';
+        document.getElementById('p-signal-text').textContent = gd.signalText || '';
+
+        document.getElementById('mode-WALK').classList.toggle('active', rg.mode === 'WALK');
+        document.getElementById('mode-RUN').classList.toggle('active', rg.mode === 'RUN');
+        document.getElementById('mode-WALK').disabled = gd.signal === 'RED';
+        document.getElementById('mode-RUN').disabled = gd.signal === 'RED';
+      }
+
+      document.getElementById('led-phase-badge').textContent = `PHA ${gd.currentPhase} / ${gd.totalPhases}`;
+      const ledSig = document.getElementById('led-signal-pill');
+      ledSig.className = `signal-totem signal-${gd.signal}`;
+      ledSig.textContent = gd.signalText || 'CHỜ KHỞI ĐỘNG';
+
+      const board = roomSnap.leaderboard || [];
+      const maxD = Math.max(120, ...board.map((b) => b.score));
+      document.getElementById('led-runners-list').innerHTML =
+        board
+          .slice(0, 10)
+          .map((item) => {
+            const pct = Math.min(95, Math.max(8, (item.score / maxD) * 95)).toFixed(1);
+            const barGrad = gd.signal === 'RED'
+              ? 'linear-gradient(90deg, rgba(239,68,68,0.35), rgba(248,113,113,0.85))'
+              : 'linear-gradient(90deg, rgba(5,150,105,0.4), #34d399)';
+            return `<div class="runner-lane">
+              <div>${UDIKA.rankBadgeHtml(item.rank)}</div>
+              <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                <strong style="font-size:0.95rem">${UDIKA.escapeHtml(item.name)}</strong><br/>
+                <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-muted)">${item.mode === 'RUN' ? '🏃 Chạy nhanh' : '🚶 Đi bộ'} • Lỗi: ${item.penalties}</span>
+              </div>
+              <div style="height:30px;background:rgba(0,0,0,0.5);border-radius:999px;overflow:hidden;border:1px solid rgba(255,255,255,0.1)">
+                <div style="width:${pct}%;height:100%;background:${barGrad};transition:width 260ms var(--ease-out);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-size:1.15rem">
+                  ${item.holding ? '💨' : ''}${item.mode === 'RUN' ? '🏃' : '🚶'}
+                </div>
+              </div>
+              <div class="tabular" style="text-align:right;font-family:var(--font-mono);font-weight:800;color:var(--emerald-bright)">
+                ${item.score.toFixed(1)} m
+              </div>
+            </div>`;
+          })
+          .join('') || '<div style="text-align:center;color:var(--text-muted);padding:34px">Chưa có chiến binh nào trong sân. Nhấn "+12 Người Mô Phỏng" trên màn MC hoặc mở QR để tham gia!</div>';
+
+      document.getElementById('tech-audit').innerHTML = (roomSnap.auditLog || [])
+        .map((a) => `<div style="padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06)">[${UDIKA.escapeHtml(a.timestamp)}] <strong>${UDIKA.escapeHtml(a.actor)}</strong> • <code>${UDIKA.escapeHtml(a.action)}</code>: ${UDIKA.escapeHtml(a.details)}</div>`)
+        .join('');
+    }
+
+    setRole(role);
+    connectRoomStream();
+  </script>
+</body>
+</html>

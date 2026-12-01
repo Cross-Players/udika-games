@@ -1,0 +1,97 @@
+[
+ {
+  "id": "duel-1",
+  "name": "LED: phòng chờ có QR + mã phòng + đủ người đã sẵn sàng",
+  "result": "PASS",
+  "evidence": {
+   "code": "235341"
+  }
+ },
+ {
+  "id": "duel-2",
+  "name": "Tắt tiếng máy người chơi từ bàn điều khiển (dùng loa sân khấu)",
+  "result": "PASS",
+  "evidence": {
+   "muted": [
+    true,
+    true
+   ]
+  }
+ },
+ {
+  "id": "duel-3",
+  "name": "START từ bàn điều khiển → mọi máy vào trận",
+  "result": "PASS",
+  "evidence": {
+   "states": [
+    "playing",
+    "playing"
+   ]
+  }
+ },
+ {
+  "id": "duel-4",
+  "name": "PAUSE dừng mọi máy, không cộng điểm khi dừng; RESUME chơi tiếp",
+  "result": "PASS",
+  "evidence": {
+   "paused": [
+    "paused",
+    "paused"
+   ],
+   "điểm_đứng_yên": true,
+   "resumed": [
+    "playing",
+    "playing"
+   ]
+  }
+ },
+ {
+  "id": "duel-5",
+  "name": "KẾT THÚC 2 bước: lần 1 trận vẫn chạy; lần 2 kết thúc; điểm máy chủ = điểm cuối trên từng máy",
+  "result": "PASS",
+  "evidence": {
+   "sau_lần_1": [
+    "playing",
+    "playing"
+   ],
+   "trên_máy": {
+    "Lan Anh": 1575,
+    "Minh Quân": 1065
+   },
+   "máy_chủ": [
+    [
+     "Lan Anh",
+     1575,
+     1,
+     "ok"
+    ],
+    [
+     "Minh Quân",
+     1065,
+     2,
+     "ok"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "duel-7",
+  "name": "Vinh danh: bị chặn trước khi trọng tài xác nhận; sau xác nhận hiện đúng (đồng) vô địch",
+  "result": "PASS",
+  "evidence": {
+   "vô_địch": [
+    "Lan Anh"
+   ],
+   "led": "VINH DANH\n🏆 VÔ ĐỊCH\nLan Anh\n1.575 điểm\n2\nMinh Quân\n1.065"
+  }
+ },
+ {
+  "id": "duel-8",
+  "name": "Không gọi ra Internet, không lỗi JavaScript",
+  "result": "PASS",
+  "evidence": {
+   "ext": [],
+   "errs": {}
+  }
+ }
+]

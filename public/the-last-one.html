@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="festival-neon">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G02: LỰA CHỌN SINH TỒN – The Last One | UDIKA STUDIO</title>
+  <link rel="stylesheet" href="/shared.css" />
+  <style>
+    /* 3D Survival Portal Doors */
+    .door-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 14px;
+      perspective: 800px;
+    }
+    .portal-door {
+      position: relative;
+      padding: 18px 14px;
+      border-radius: 16px;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(244, 63, 94, 0.14), transparent 70%),
+        linear-gradient(180deg, rgba(26, 16, 48, 0.96), rgba(10, 8, 22, 0.98));
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+      font-family: var(--font-sans);
+      font-weight: 800;
+      font-size: 0.98rem;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transition: transform var(--dur-micro) var(--ease-spring), border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+    }
+    .portal-door:hover:not(:disabled) {
+      transform: translateY(-3px);
+      border-color: rgba(253, 164, 175, 0.65);
+    }
+    .portal-door:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+    .portal-key {
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: var(--brand-bright);
+    }
+    .portal-door.selected {
+      border-color: #fda4af;
+      background: linear-gradient(180deg, rgba(244, 63, 94, 0.36), rgba(136, 19, 55, 0.45));
+      box-shadow: 0 0 26px rgba(244, 63, 94, 0.48);
+    }
+    .portal-door.selected .portal-key {
+      background: #f43f5e;
+      color: #fff;
+      border-color: #fff;
+    }
+    .portal-door.safe-open {
+      border-color: #10b981 !important;
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.42), rgba(6, 78, 59, 0.6)) !important;
+      box-shadow: 0 0 32px rgba(16, 185, 129, 0.6) !important;
+      transform: scale(1.03);
+    }
+    .portal-door.trap-dim {
+      opacity: 0.48;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    /* Holographic Memory Vault */
+    .holo-vault {
+      padding: 22px;
+      border-radius: 18px;
+      background:
+        repeating-linear-gradient(0deg, rgba(6, 182, 212, 0.06) 0 2px, transparent 2px 6px),
+        rgba(6, 20, 38, 0.92);
+      border: 2px solid var(--cyan-bright);
+      box-shadow: 0 0 30px rgba(6, 182, 212, 0.35);
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: clamp(1.4rem, 3.5vw, 2.1rem);
+      font-weight: 800;
+      color: #fff;
+      margin: 14px 0;
+      letter-spacing: 0.08em;
+    }
+
+    /* LED Survival Stage Doors Preview */
+    .led-doors-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+    @media (max-width: 700px) {
+      .door-grid { grid-template-columns: 1fr; }
+      .led-doors-strip { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <a href="/" class="brand-logo">
+        <span class="brand-badge">G02</span>
+        <span>LỰA CHỌN SINH TỒN • PIN: <strong id="hdr-pin">1002</strong></span>
+      </a>
+      <span class="badge badge-gold" id="hdr-status">LOBBY</span>
+    </div>
+
+    <div class="role-switcher" role="tablist">
+      <button class="role-btn active" data-role="player" onclick="setRole('player')">📱 Điện Thoại</button>
+      <button class="role-btn" data-role="mc" onclick="setRole('mc')">🎤 Máy MC</button>
+      <button class="role-btn" data-role="led" onclick="setRole('led')">📺 Màn Hình LED</button>
+      <button class="role-btn" data-role="tech" onclick="setRole('tech')">📈 Kỹ Thuật</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. MOBILE SURVIVAL TERMINAL -->
+    <section id="view-player" style="max-width:540px;margin:0 auto">
+      <div id="join-card" class="card">
+        <div class="badge badge-red" style="margin-bottom:10px">SURVIVAL ARENA • 8 VÒNG</div>
+        <h2 style="margin-bottom:14px">🚪 Bước Vào Đấu Trường Sinh Tồn</h2>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div>
+            <label for="inp-code">Mã Nhân Viên / Số Báo Danh</label>
+            <input type="text" id="inp-code" placeholder="VD: NV02" />
+          </div>
+          <div>
+            <label for="inp-name">Họ và Tên Chiến Binh</label>
+            <input type="text" id="inp-name" placeholder="VD: Trần Thị B" />
+          </div>
+          <button class="btn btn-gold" style="padding:13px;font-size:1rem" onclick="joinGame()">🚀 Nhận Thẻ Sinh Tồn</button>
+        </div>
+      </div>
+
+      <div id="arena-card" class="card" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <div>
+            <div style="font-family:var(--font-display);font-weight:800;font-size:1.15rem" id="p-name">Chiến Binh</div>
+            <span class="badge badge-green" style="margin-top:4px" id="p-survival-badge">❤️ CÒN SỐNG (BẢNG CHÍNH)</span>
+          </div>
+          <div style="text-align:right">
+            <div style="font-family:var(--font-display);font-size:1.65rem;font-weight:800;color:var(--brand-bright)" id="p-score">0 đ</div>
+            <div style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-muted)" id="p-sidescore">Điểm bảng phụ: 0</div>
+          </div>
+        </div>
+
+        <div class="stat-box" style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+            <span class="badge badge-gold" id="p-round-title">CHỜ MỞ CỔNG</span>
+            <div id="p-timer-ring"></div>
+          </div>
+          <div style="font-size:1.08rem;font-weight:700;margin-top:10px;color:#fff" id="p-prompt">
+            Hãy chờ MC mở cánh cổng thử thách đầu tiên!
+          </div>
+          <div id="p-observe-box" class="holo-vault" style="display:none"></div>
+        </div>
+
+        <div class="door-grid" id="p-options"></div>
+        <div id="p-ack-msg" style="text-align:center;margin-top:12px;font-family:var(--font-mono);font-size:0.82rem;color:var(--emerald-bright);font-weight:700"></div>
+      </div>
+    </section>
+
+    <!-- 2. MC CONTROL DECK -->
+    <section id="view-mc" style="display:none">
+      <div class="card" style="margin-bottom:20px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px">
+          <div>
+            <h2>🎤 Bàn Điều Khiển MC – THE LAST ONE (PIN: <span id="mc-pin">1002</span>)</h2>
+            <p style="color:var(--text-secondary);font-size:0.88rem;margin-top:4px">
+              8 vòng loại trực tiếp • Người bị loại thi Bảng phụ • Vòng Hồi Sinh công bằng sau Vòng 4 • Tự khôi phục nếu 100% sai.
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-outline" onclick="UDIKA.showJoinModal(pin, 'G02: Lựa Chọn Sinh Tồn', '/the-last-one')">📲 QR Tham Gia</button>
+            <button class="btn btn-outline" onclick="sendCmd('SEED_DEMO', {count: 15})">🤖 +15 Người Mô Phỏng</button>
+            <button class="btn btn-outline" onclick="sendCmd('LOCK_READY')">🔒 Khóa Danh Sách</button>
+            <button class="btn btn-gold" onclick="sendCmd('START_GAME')">🚪 MỞ CỔNG VÒNG 1</button>
+            <button class="btn btn-outline" onclick="sendCmd('NEXT_STEP')">⏭️ Chuyển Pha / Vòng Tiếp</button>
+            <button class="btn btn-gold" onclick="sendCmd('TRIGGER_REVIVAL')" id="btn-revival">💖 Kích Hoạt Hồi Sinh (Sau V4)</button>
+            <button class="btn btn-outline" onclick="sendCmd('PAUSE_GAME')">⏸️ Pause</button>
+            <button class="btn btn-outline" onclick="sendCmd('RESUME_GAME')">▶️ Resume</button>
+            <button class="btn btn-outline" onclick="sendCmd('INVALIDATE_ROUND')">🔄 Hủy Câu Lỗi & Đổi Dự Phòng</button>
+            <button class="btn btn-emerald" onclick="sendCmd('PUBLISH_RESULTS')">🏆 Vinh Danh Chung Cuộc</button>
+            <button class="btn btn-red" onclick="sendCmd('EMERGENCY_STOP')">🛑 Dừng Khẩn Cấp</button>
+            <button class="btn btn-outline" onclick="sendCmd('RESET_ROOM')">♻️ Ván Mới</button>
+            <a id="mc-export-link" href="/api/rooms/1002/export.csv" class="btn btn-emerald">📥 Xuất CSV</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. LED STAGE VIEW -->
+    <section id="view-led" style="display:none">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:18px">
+          <div>
+            <span class="badge badge-gold" id="led-round-badge">ĐẤU TRƯỜNG SINH TỒN</span>
+            <h2 style="font-size:clamp(1.5rem, 2.8vw, 2.2rem);margin-top:6px" id="led-ch-title">LỰA CHỌN SINH TỒN – THE LAST ONE</h2>
+          </div>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+            <div class="stat-box" style="padding:10px 18px;border-left-color:var(--emerald)">
+              <div class="stat-label">❤️ CÒN SỐNG</div>
+              <div class="stat-value" style="font-size:1.55rem;color:var(--emerald-bright)" id="led-alive">0</div>
+            </div>
+            <div class="stat-box" style="padding:10px 18px;border-left-color:#f43f5e">
+              <div class="stat-label">⚡ BẢNG PHỤ</div>
+              <div class="stat-value" style="font-size:1.55rem;color:#fda4af" id="led-eliminated">0</div>
+            </div>
+            <div id="led-timer-ring"></div>
+          </div>
+        </div>
+
+        <div class="stat-box" style="padding:24px;margin-bottom:18px;text-align:center">
+          <div style="font-family:var(--font-display);font-size:clamp(1.25rem, 2.2vw, 1.65rem);font-weight:800" id="led-prompt">
+            Đang chờ MC mở cánh cổng thử thách đầu tiên...
+          </div>
+          <div id="led-observe" class="holo-vault" style="display:none"></div>
+          <div id="led-doors-preview" class="led-doors-strip"></div>
+          <div id="led-round-result" style="margin-top:14px;font-family:var(--font-mono);font-size:0.95rem;font-weight:800;color:var(--emerald-bright)"></div>
+        </div>
+
+        <h3 style="margin-bottom:10px">🏆 Bảng Vàng Chiến Binh Sống Sót</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Hạng</th>
+              <th>Mã Số</th>
+              <th>Họ và Tên</th>
+              <th>Trạng Thái & Điểm</th>
+            </tr>
+          </thead>
+          <tbody id="led-board-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. TECH VIEW -->
+    <section id="view-tech" style="display:none">
+      <div class="card">
+        <h3>📈 Giám Sát Kỹ Thuật & Nhật Ký</h3>
+        <div id="tech-audit" style="font-family:var(--font-mono);font-size:0.8rem;margin-top:12px;max-height:360px;overflow-y:auto"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/shared.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const pin = params.get('pin') || '1002';
+    let role = params.get('role') || 'player';
+    let sessionToken = localStorage.getItem(`udika_ses_${pin}`) || null;
+    let roomSnap = null;
+
+    document.getElementById('hdr-pin').textContent = pin;
+    document.getElementById('mc-pin').textContent = pin;
+    document.getElementById('mc-export-link').href = `/api/rooms/${pin}/export.csv`;
+    if (params.get('name')) document.getElementById('inp-name').value = params.get('name');
+
+    function setRole(r) {
+      role = r;
+      document.querySelectorAll('.role-btn').forEach((b) => b.classList.toggle('active', b.dataset.role === r));
+      document.getElementById('view-player').style.display = r === 'player' ? 'block' : 'none';
+      document.getElementById('view-mc').style.display = r === 'mc' ? 'block' : 'none';
+      document.getElementById('view-led').style.display = r === 'led' || r === 'mc' ? 'block' : 'none';
+      document.getElementById('view-tech').style.display = r === 'tech' ? 'block' : 'none';
+      if (roomSnap) renderRoom();
+    }
+
+    function connectRoomStream() {
+      const url = `/api/rooms/${pin}/stream${sessionToken ? `?sessionToken=${encodeURIComponent(sessionToken)}` : ''}`;
+      const es = new EventSource(url);
+      es.addEventListener('room.state', (e) => {
+        roomSnap = JSON.parse(e.data);
+        renderRoom();
+      });
+      es.onerror = () => setTimeout(connectRoomStream, 3000);
+    }
+
+    async function joinGame() {
+      try {
+        const code = document.getElementById('inp-code').value.trim() || `SURV_${Math.floor(100 + Math.random() * 899)}`;
+        const name = document.getElementById('inp-name').value.trim() || `Chiến Binh ${code}`;
+        const res = await UDIKA.api(`/api/rooms/${pin}/join`, 'POST', { code, name, sessionToken });
+        sessionToken = res.sessionToken;
+        localStorage.setItem(`udika_ses_${pin}`, sessionToken);
+        roomSnap = res.snapshot;
+        UDIKA.playSfx('green');
+        connectRoomStream();
+        renderRoom();
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function submitAnswer(optionId, btnEl) {
+      if (!sessionToken || !roomSnap || !roomSnap.gameData.challenge) return;
+      try {
+        UDIKA.playSfx('tick');
+        UDIKA.haptic(18);
+        const chId = roomSnap.gameData.challenge.id;
+        const res = await UDIKA.api(`/api/rooms/${pin}/action`, 'POST', {
+          sessionToken,
+          epoch: roomSnap.epoch,
+          actionId: `ANS_${chId}_${optionId}_${Date.now()}`,
+          type: 'answer.submit',
+          payload: { challengeId: chId, optionId }
+        });
+        roomSnap = res.snapshot;
+        if (btnEl) UDIKA.spawnFloatingText(btnEl, `CHỐT CỬA ${optionId}`, 'crit');
+        renderRoom();
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function sendCmd(command, payload = {}) {
+      try {
+        const res = await UDIKA.api(`/api/rooms/${pin}/command`, 'POST', { command, payload });
+        roomSnap = res.snapshot;
+        renderRoom();
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    function renderRoom() {
+      if (!roomSnap) return;
+      const gd = roomSnap.gameData;
+      const ch = gd.challenge;
+      const remSec = (gd.remainingMs || 0) / 1000;
+      document.getElementById('hdr-status').textContent = `${roomSnap.status} • ${gd.subPhase || ''}`;
+
+      if (roomSnap.me) {
+        document.getElementById('join-card').style.display = 'none';
+        document.getElementById('arena-card').style.display = 'block';
+        const lo = roomSnap.me.lastOne;
+
+        document.getElementById('p-name').textContent = roomSnap.me.name;
+        const sb = document.getElementById('p-survival-badge');
+        sb.className = `badge ${lo.alive ? 'badge-green' : 'badge-gold'}`;
+        sb.textContent = lo.alive ? '❤️ CÒN SỐNG (BẢNG CHÍNH)' : '⚡ BẢNG PHỤ (CHỜ HỒI SINH VÒNG 4)';
+
+        document.getElementById('p-score').textContent = `${lo.mainScore} đ`;
+        document.getElementById('p-sidescore').textContent = `Điểm bảng phụ: ${lo.sideScore}`;
+        document.getElementById('p-timer-ring').innerHTML = UDIKA.renderTimerRing(remSec, 15);
+
+        if (ch) {
+          document.getElementById('p-round-title').textContent = ch.title;
+          document.getElementById('p-prompt').textContent = ch.prompt;
+          const obsBox = document.getElementById('p-observe-box');
+          if (gd.subPhase === 'OBSERVE' && ch.observeContent) {
+            obsBox.style.display = 'block';
+            obsBox.textContent = ch.observeContent;
+          } else {
+            obsBox.style.display = 'none';
+          }
+
+          const myAns = lo.answers[ch.id]?.optionId || null;
+          document.getElementById('p-options').innerHTML = (ch.options || [])
+            .map((opt) => {
+              const isSel = myAns === opt.id;
+              const isClosed = gd.subPhase === 'CLOSED' && ch.correctAnswer;
+              const isSafe = isClosed && ch.correctAnswer === opt.id;
+              const isTrap = isClosed && ch.correctAnswer !== opt.id;
+              return `<button class="portal-door ${isSel ? 'selected' : ''} ${isSafe ? 'safe-open' : ''} ${isTrap ? 'trap-dim' : ''}"
+                ${gd.subPhase !== 'ANSWER' ? 'disabled' : ''}
+                onclick="submitAnswer('${opt.id}', this)">
+                <span class="portal-key">${isSafe ? '✓' : UDIKA.escapeHtml(opt.id)}</span>
+                <span>${UDIKA.escapeHtml(opt.label)}</span>
+              </button>`;
+            })
+            .join('');
+
+          document.getElementById('p-ack-msg').textContent =
+            gd.subPhase === 'CLOSED' && ch.correctAnswer
+              ? `CỬA AN TOÀN: ${ch.correctAnswer} • ${myAns === ch.correctAnswer ? '🎉 BẠN ĐÃ VƯỢT QUA!' : '💥 RẤT TIẾC, CỬA ĐÃ KHÓA'}`
+              : myAns
+              ? `✓ ĐÃ KHÓA MỤC TIÊU CỬA [${myAns}] TRÊN MÁY CHỦ`
+              : '';
+        }
+      }
+
+      // LED View
+      document.getElementById('led-alive').textContent = gd.aliveCount ?? 0;
+      document.getElementById('led-eliminated').textContent = gd.eliminatedCount ?? 0;
+      document.getElementById('led-timer-ring').innerHTML = UDIKA.renderTimerRing(remSec, 15);
+
+      if (ch) {
+        document.getElementById('led-ch-title').textContent = ch.title;
+        document.getElementById('led-prompt').textContent = ch.prompt;
+        const ledObs = document.getElementById('led-observe');
+        if (gd.subPhase === 'OBSERVE' && ch.observeContent) {
+          ledObs.style.display = 'block';
+          ledObs.textContent = ch.observeContent;
+        } else {
+          ledObs.style.display = 'none';
+        }
+
+        const isClosed = gd.subPhase === 'CLOSED' && ch.correctAnswer;
+        document.getElementById('led-doors-preview').innerHTML = (ch.options || [])
+          .map((opt) => {
+            const isSafe = isClosed && ch.correctAnswer === opt.id;
+            const isTrap = isClosed && ch.correctAnswer !== opt.id;
+            return `<div class="portal-door ${isSafe ? 'safe-open' : ''} ${isTrap ? 'trap-dim' : ''}" style="cursor:default;justify-content:center;text-align:center;flex-direction:column;padding:16px">
+              <div class="portal-key">${isSafe ? '✅' : isTrap ? '❌' : '🚪 ' + UDIKA.escapeHtml(opt.id)}</div>
+              <div style="font-size:0.95rem">${UDIKA.escapeHtml(opt.label)}</div>
+            </div>`;
+          })
+          .join('');
+      }
+
+      const st = gd.lastRoundStats;
+      document.getElementById('led-round-result').textContent = st
+        ? st.allEliminatedRollback
+          ? `⚠️ CẢ ${st.aliveBefore} CHIẾN BINH ĐỀU CHỌN SAI -> HỆ THỐNG TỰ ĐỘNG KHÔI PHỤC ĐẦU VÒNG (LS01)!`
+          : st.isRevival
+          ? `💖 KẾT QUẢ HỒI SINH: Đáp án ${st.correctAnswer} • ${st.revivedCount} chiến binh chính thức trở lại đấu trường!`
+          : `✅ CỬA AN TOÀN: ${st.correctAnswer} • Sống sót: ${st.aliveAfter} người (Chuyển sang bảng phụ: ${st.eliminatedCount})`
+        : '';
+
+      document.getElementById('led-board-tbody').innerHTML =
+        (roomSnap.leaderboard || [])
+          .slice(0, 12)
+          .map(
+            (b) => `<tr>
+              <td>${UDIKA.rankBadgeHtml(b.rank)}</td>
+              <td style="font-family:var(--font-mono);color:var(--brand-bright)">${UDIKA.escapeHtml(b.code)}</td>
+              <td><strong>${UDIKA.escapeHtml(b.name)}</strong></td>
+              <td><span class="badge ${b.alive ? 'badge-green' : 'badge-gold'}">${UDIKA.escapeHtml(b.badge)}</span></td>
+            </tr>`
+          )
+          .join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">Chưa có người chơi</td></tr>';
+
+      document.getElementById('tech-audit').innerHTML = (roomSnap.auditLog || [])
+        .map((a) => `<div style="padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06)">[${UDIKA.escapeHtml(a.timestamp)}] <strong>${UDIKA.escapeHtml(a.actor)}</strong> • <code>${UDIKA.escapeHtml(a.action)}</code>: ${UDIKA.escapeHtml(a.details)}</div>`)
+        .join('');
+    }
+
+    setRole(role);
+    connectRoomStream();
+  </script>
+</body>
+</html>

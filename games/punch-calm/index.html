@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="vi" data-ui-style="adult">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Punch Calm – Đấm cho nhẹ lòng</title>
+    <meta name="description" content="Trò chơi đấm hộp bật lò xo bằng tay thật qua camera, giúp bạn xả stress và giữ bình tĩnh." />
+    <meta property="og:title" content="Punch Calm – Đấm cho nhẹ lòng" />
+    <meta property="og:description" content="Đặt tên, ảnh cho Deadline, Sếp hãm, Hết tiền rồi đấm bằng tay thật qua camera. Xả stress cực đã!" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="%VITE_SITE_URL%/" />
+    <meta property="og:image" content="%VITE_SITE_URL%/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#1e0b4b" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Punch Calm" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script>
+      // Bắt lỗi sớm (ES5, chạy trước bundle): nếu trình duyệt/webview không chạy nổi game thì vẫn báo về Sheet.
+      // Khi src/telemetry/errorLog.ts chạy được thì script này nhường việc (window.__pcLogger).
+      (function () {
+        var url = "%VITE_FEEDBACK_URL%";
+        var on = url.indexOf("https://") === 0 && !/^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname);
+        var sid = Math.random().toString(36).slice(2, 10);
+        var n = 0;
+        window.__pcEarly = { sid: sid };
+        function send(name, message, stack) {
+          if (!on || window.__pcLogger || n++ >= 3) return;
+          var body = JSON.stringify({
+            kind: "error", app: "Punch Calm", level: "fatal", name: name, message: String(message).slice(0, 500),
+            stack: String(stack || "").slice(0, 2500), session: sid, build: "%VITE_BUILD_ID%",
+            inApp: (navigator.userAgent.match(/FBAN|FBAV|FB_IAB|Messenger|Instagram|Zalo|Line\/|TikTok|; wv\)/) || [""])[0],
+            page: location.origin + location.pathname, userAgent: navigator.userAgent,
+            context: { where: "early", screen: innerWidth + "x" + innerHeight, online: navigator.onLine },
+            breadcrumbs: ""
+          });
+          try {
+            if (navigator.sendBeacon && navigator.sendBeacon(url, new Blob([body], { type: "text/plain" }))) return;
+          } catch (e) {}
+          try {
+            var x = new XMLHttpRequest();
+            x.open("POST", url, true);
+            x.setRequestHeader("Content-Type", "text/plain;charset=utf-8");
+            x.send(body);
+          } catch (e) {}
+        }
+        window.addEventListener("error", function (ev) {
+          if (!ev.message) return; // lỗi tải ảnh/script — không phải lỗi JS
+          send((ev.error && ev.error.name) || "Error", ev.message + " @" + ev.filename + ":" + ev.lineno, ev.error && ev.error.stack);
+        });
+        window.addEventListener("unhandledrejection", function (ev) {
+          var r = ev.reason || {};
+          send(r.name || "UnhandledRejection", r.message || String(r), r.stack);
+        });
+        window.addEventListener("load", function () {
+          setTimeout(function () {
+            if (!window.__pcBooted) send("BootFailed", "Game không khởi động sau 10 giây (bundle không tải/không chạy được)", "");
+          }, 10000);
+        });
+      })();
+    </script>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <div id="hud-layer" class="hud-layer"></div>
+    <video id="cam" playsinline muted hidden></video>
+
+    <div id="hud" class="hud">
+      <div><span class="label" data-i18n="hud.time">Thời gian</span> <b id="timer" class="timer">1:00</b></div>
+      <div><span class="label" data-i18n="hud.score">Điểm</span> <b id="score">0</b></div>
+      <div><span class="label" data-i18n="hud.combo">Combo</span> <b id="combo">0</b></div>
+      <div><span class="label" data-i18n="hud.best">Kỷ lục</span> <b id="best">0</b></div>
+      <div class="level-wrap"><span id="level-name" class="label"></span><div id="level-bar" class="level-bar"></div></div>
+    </div>
+
+    <div class="topbar">
+      <button id="btn-home" class="icon-btn home-btn" data-i18n-title="top.home" title="Về trang chủ – chọn trò khác">🏠</button>
+      <button id="btn-studio" class="icon-btn" data-i18n-title="top.studio" title="Theme Studio – giao diện sự kiện">🎨</button>
+      <button id="btn-settings" class="icon-btn" data-i18n-title="top.settings" title="Cài đặt">⚙️</button>
+      <button id="btn-sound" class="icon-btn" title="Tắt/bật âm thanh (M)">🔊</button>
+      <button id="btn-pause" class="icon-btn" data-i18n-title="top.pause" title="Tạm dừng (P)">⏸</button>
+      <button id="btn-share" class="icon-btn" data-i18n-title="top.share" title="Chia sẻ cho bạn bè">📤</button>
+      <a href="/feedback.html" class="icon-btn" data-i18n-title="top.feedback" title="Góp ý & ủng hộ">💬</a>
+    </div>
+
+    <div id="recover-banner" class="recover-banner" role="alert" hidden></div>
+    <div id="quote" class="quote" aria-live="polite"></div>
+    <div id="tip" class="tip" role="status"></div>
+
+    <div id="overlay" class="overlay home">
+      <div class="home-lights" aria-hidden="true"><span></span><span></span></div>
+      <div class="home-inner">
+        <img id="home-logo" class="home-logo" alt="" hidden />
+        <p class="home-kicker" data-i18n="home.kicker">THE ULTIMATE ARCADE CHALLENGE</p>
+        <h1 id="home-title" class="logo3d">PUNCH CALM</h1>
+        <p class="home-tag" data-i18n="home.tag">SMASH YOUR STRESS!</p>
+        <p class="home-slogan" data-i18n="home.slogan">Đấm bay áp lực · Bứt phá phản xạ</p>
+        <p id="overlay-text" class="home-msg"></p>
+        <div class="plays-badge" hidden></div>
+
+        <div class="home-stage">
+          <svg class="glove glove-l" viewBox="0 0 160 200" aria-hidden="true">
+            <defs><radialGradient id="gl-l" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#ff8aa0"/><stop offset=".55" stop-color="#ff4262"/><stop offset="1" stop-color="#a3122e"/></radialGradient></defs>
+            <path d="M38 132 C16 112 14 62 40 38 C64 14 118 14 136 46 C152 74 146 116 120 134 Z" fill="url(#gl-l)"/>
+            <path d="M40 92 C22 86 20 60 38 54 C52 50 60 66 56 82" fill="#ff4262" stroke="#a3122e" stroke-width="3"/>
+            <path d="M44 132 H118 L114 176 C114 184 108 188 100 188 H62 C54 188 48 184 48 176 Z" fill="#a3122e"/>
+            <rect x="44" y="128" width="76" height="16" rx="6" fill="#fff" opacity=".9"/>
+            <ellipse cx="82" cy="48" rx="30" ry="14" fill="#fff" opacity=".35"/>
+          </svg>
+          <div class="home-actions">
+            <div id="mode-pick" class="mode-pick">
+              <button id="btn-camera" class="btn3d btn-gold btn-xl"><span data-i18n="home.playCamera">CHƠI NGAY BẰNG CAMERA</span><small data-i18n="home.playCameraSub">Sẵn sàng tung cú đấm!</small></button>
+              <button id="btn-mouse" class="btn3d btn-violet"><span data-i18n="home.playTouch">CHƠI THỬ</span><small data-i18n="home.playTouchSub">Bằng chạm / chuột</small></button>
+              <div class="home-grid">
+                <button id="btn-tournament" class="btn3d btn-ghost"><span data-i18n="home.tournament">THI ĐẤU</span><small>ARENA · 1v1 · 2v2 · 4</small></button>
+                <button id="btn-leaderboard" class="btn3d btn-ghost"><span data-i18n="home.leaderboard">THÀNH TÍCH</span></button>
+                <button id="btn-guide" class="btn3d btn-ghost home-wide"><span data-i18n="home.guide">HƯỚNG DẪN</span></button>
+              </div>
+<div class="pwa-box" data-pwa-box>
+                <button class="btn3d btn-violet btn-sm" data-pwa="install" hidden><span data-i18n="home.install">📲 LƯU GAME VỀ THIẾT BỊ</span></button>
+                <button class="btn3d btn-ghost btn-sm" data-pwa="offline"><span data-i18n="home.prepareOffline">⬇️ CHUẨN BỊ CHƠI OFFLINE</span></button>
+                <div class="pwa-progress" data-pwa="progress" hidden><i></i></div>
+                <p class="pwa-status" data-pwa="status" role="status"></p>
+              </div>
+              <div class="home-admin" role="group" aria-label="Khu vực quản trị">
+                <span data-i18n="home.admin">Quản trị</span>
+                <button id="btn-events" class="btn3d btn-ghost btn-sm"><span data-i18n="home.events">QUẢN LÝ SỰ KIỆN</span></button>
+                <button id="btn-home-settings" class="btn3d btn-ghost btn-sm"><span data-i18n="home.settings">CÀI ĐẶT</span></button>
+              </div>
+            </div>
+            <button id="btn-resume" class="btn3d btn-gold btn-xl" hidden><span data-i18n="home.resume">CHƠI TIẾP</span></button>
+            <label id="cam-select-wrap" class="cam-select" hidden>
+              <span data-i18n="home.camera">Camera</span>
+              <select id="cam-select"></select>
+            </label>
+            <p id="status" class="status" role="status"></p>
+            <div id="embed-warn" class="embed-warn" hidden>
+              <p data-i18n="home.embedWarn">Trình duyệt đang chặn camera trong khung này. Mở trò chơi ở trình duyệt đầy đủ (Chrome, Safari, Edge) để chơi bằng tay — hoặc chơi bằng chạm ngay tại đây.</p>
+              <a id="embed-open" class="btn3d btn-violet" target="_blank" rel="noopener" data-i18n="home.openBrowser">MỞ TRONG TRÌNH DUYỆT</a>
+            </div>
+            <p id="inapp-warn" class="inapp-warn" role="note" hidden></p>
+          </div>
+          <svg class="glove glove-r" viewBox="0 0 160 200" aria-hidden="true">
+            <defs><radialGradient id="gl-r" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#8fe3ff"/><stop offset=".55" stop-color="#20b9f0"/><stop offset="1" stop-color="#0b5e8c"/></radialGradient></defs>
+            <path d="M38 132 C16 112 14 62 40 38 C64 14 118 14 136 46 C152 74 146 116 120 134 Z" fill="url(#gl-r)"/>
+            <path d="M40 92 C22 86 20 60 38 54 C52 50 60 66 56 82" fill="#20b9f0" stroke="#0b5e8c" stroke-width="3"/>
+            <path d="M44 132 H118 L114 176 C114 184 108 188 100 188 H62 C54 188 48 184 48 176 Z" fill="#0b5e8c"/>
+            <rect x="44" y="128" width="76" height="16" rx="6" fill="#fff" opacity=".9"/>
+            <ellipse cx="82" cy="48" rx="30" ry="14" fill="#fff" opacity=".35"/>
+          </svg>
+        </div>
+
+        <div class="home-chips">
+          <span id="chip-camera" class="chip-status" data-state="unknown" data-i18n="home.chipCamera">Camera: chưa kiểm tra</span>
+          <span id="chip-offline" class="chip-status" data-state="online" data-i18n="home.chipOnline">Đang online</span>
+          <span id="chip-ready" class="chip-status" data-state="unknown" hidden data-i18n="home.chipNotReady">Chưa sẵn sàng offline</span>
+          <span id="chip-event" class="chip-status" data-state="info"></span>
+          <span id="chip-rotate" class="chip-status rotate-hint" data-state="info" data-i18n="home.chipRotate">Xoay ngang điện thoại để chơi camera dễ hơn</span>
+        </div>
+      </div>
+    </div>
+
+    <section id="panel-guide" class="panel" hidden aria-labelledby="guide-title">
+      <div class="panel-inner">
+        <h2 id="guide-title" class="panel-title" data-i18n="guide.title">HƯỚNG DẪN</h2>
+        <ol class="guide-steps">
+          <li><span class="step-text" data-i18n-rich="guide.s1"></span></li>
+          <li><span class="step-text" data-i18n-rich="guide.s2"></span></li>
+          <li><span class="step-text" data-i18n-rich="guide.s3"></span></li>
+          <li><span class="step-text" data-i18n-rich="guide.s4"></span></li>
+          <li><span class="step-text" data-i18n-rich="guide.s5"></span></li>
+          <li><span class="step-text" data-i18n-rich="guide.s6"></span></li>
+        </ol>
+        <p class="hint" data-i18n="guide.keys">Phím tắt: Space tạm dừng/tiếp tục · F toàn màn hình · M tắt/bật âm thanh · Esc tạm dừng.</p>
+        <p class="hint" data-i18n="guide.privacy">Hình ảnh camera chỉ xử lý trên máy này, không gửi đi đâu.</p>
+        <button class="btn3d btn-gold panel-close" type="button" data-i18n="common.ok">ĐÃ HIỂU</button>
+      </div>
+    </section>
+
+    <section id="panel-install" class="panel" hidden aria-labelledby="install-title">
+      <div class="panel-inner">
+        <h2 id="install-title" class="panel-title" data-i18n="install.title">THÊM VÀO MÀN HÌNH CHÍNH</h2>
+        <ol class="guide-steps" data-install-steps></ol>
+        <p class="hint" data-i18n="install.after">Sau đó mở Punch Calm từ biểu tượng trên màn hình chính, bấm “Chuẩn bị chơi offline” một lần khi có Internet. Từ lần sau chơi được không cần mạng.</p>
+        <button class="btn3d btn-gold panel-close" type="button" data-i18n="common.ok">ĐÃ HIỂU</button>
+      </div>
+    </section>
+
+    <div id="update-banner" class="update-banner" role="alert" hidden>
+      <span data-i18n="update.text">Có phiên bản mới của Punch Calm.</span>
+      <button id="btn-update" class="btn3d btn-gold btn-sm" type="button"><span data-i18n="update.now">CẬP NHẬT</span></button>
+      <button id="btn-update-later" class="link-btn" type="button" data-i18n="update.later">Để sau</button>
+    </div>
+
+    <section id="panel-board" class="panel" hidden aria-labelledby="board-title">
+      <div class="panel-inner wide">
+        <h2 id="board-title" class="panel-title" data-i18n="board.title">BẢNG XẾP HẠNG</h2>
+        <p id="board-sub" class="panel-sub"></p>
+        <div class="board-filters">
+          <label><span data-i18n="board.game">Trò chơi</span> <select id="board-duration"></select></label>
+        </div>
+        <ol id="board-list" class="board-list"></ol>
+        <p class="hint" data-i18n="board.rule">Xếp theo: điểm → số cú trúng → độ chính xác; bằng nhau cả ba thì đồng hạng. Chỉ so các lượt cùng thời lượng. Lượt chơi tự do, chưa gắn tên người chơi (thi đấu chính thức: giai đoạn Championship).</p>
+        <button class="btn3d btn-gold panel-close" type="button" data-i18n="common.close">ĐÓNG</button>
+      </div>
+    </section>
+
+    <div id="result" class="result-screen" hidden>
+      <canvas id="fireworks" class="fireworks" aria-hidden="true"></canvas>
+      <div class="rs-inner" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <header class="rs-head"><img id="rs-logo" class="rs-logo" alt="" hidden /><span id="rs-event"></span></header>
+        <p id="rs-player" class="rs-player" hidden><span class="rs-player-k" data-i18n="fighter.label">Võ sĩ</span> <b id="rs-player-name"></b> <input id="rs-player-input" class="fighter-input" maxlength="24" hidden /> <button id="rs-rename" type="button" class="rs-rename" data-i18n="fighter.rename">✏️ Sửa tên</button></p>
+        <p class="rs-kicker" data-i18n="result.kicker">CHÚC MỪNG BẠN</p>
+        <div class="rs-main">
+          <div id="rs-medal" class="rs-medal"></div>
+          <div class="rs-copy">
+            <p class="rs-score"><span id="result-score">0</span><small data-i18n="result.points">điểm</small></p>
+            <h2 id="result-title" class="rs-title"></h2>
+            <p id="rs-message" class="rs-message"></p>
+            <p id="rs-next" class="rs-next"></p>
+          </div>
+        </div>
+        <dl id="result-stats" class="result-stats"></dl>
+        <p id="result-best" class="result-best"></p>
+        <p id="rs-save" class="rs-save" role="status"></p>
+        <div class="result-actions">
+          <button id="btn-replay" type="button" class="btn3d btn-gold" data-i18n="result.replay">CHƠI LẠI</button>
+          <button id="btn-result-menu" type="button" class="btn3d btn-violet" data-i18n="result.menu">MÀN HÌNH CHÍNH</button>
+        </div>
+        <details class="result-share">
+          <summary data-i18n="result.share">Khoe điểm &amp; rủ bạn bè thách đấu</summary>
+          <div id="result-share-list" class="share-list"></div>
+          <p id="result-share-status" class="hint" role="status"></p>
+        </details>
+        <div class="plays-badge" hidden></div>
+        <p class="rs-note" data-i18n="result.note">Danh hiệu giải trí trong trò chơi, không phải chứng nhận trình độ boxing.</p>
+      </div>
+    </div>
+
+    <dialog id="settings-dialog">
+      <form method="dialog" class="card settings">
+        <h2 data-i18n="set.title">Cài đặt</h2>
+        <div class="game-options">
+          <label><span data-i18n="set.duration">Thời lượng ván</span>
+            <select id="duration-select"></select>
+            <input id="duration-custom" type="number" step="1" inputmode="numeric" hidden aria-label="Số giây (10–600)" />
+          </label>
+          <label><span data-i18n="set.difficulty">Độ khó</span>
+            <select id="difficulty-select"></select>
+          </label>
+          <p class="hint" data-i18n="set.diffHint">Tự động: 5 cấp tăng dần theo thời gian (Khởi động → Final Rush). Kỷ lục được lưu riêng theo từng thời lượng.</p>
+          <label><span data-i18n="set.tracking">Nhận diện tay bằng camera</span>
+            <select id="tracking-select">
+              <option value="pose" data-i18n="set.trackPose">Găng tay hoặc tay trần — theo cổ tay (khuyên dùng)</option>
+              <option value="hand" data-i18n="set.trackHand">Chỉ tay trần — theo khớp ngón tay</option>
+            </select>
+          </label>
+          <label><span data-i18n="set.gfx">Chất lượng đồ hoạ</span>
+            <select id="gfx-select">
+              <option value="auto" data-i18n="set.gfxAuto">Tự động (khuyên dùng)</option>
+              <option value="low" data-i18n="set.gfxLow">Thấp — máy yếu / chạy lâu</option>
+              <option value="medium" data-i18n="set.gfxMed">Trung bình</option>
+              <option value="high" data-i18n="set.gfxHigh">Cao — máy mạnh</option>
+            </select>
+          </label>
+          <p class="hint" data-i18n="set.gfxHint">Chỉ đổi hiệu ứng hình ảnh (mảnh vỡ, ánh sáng). Không đổi luật chơi, điểm hay nhận diện camera. Áp dụng từ ván sau.</p>
+          <label class="chk-row"><input type="checkbox" id="attract-on" /> <span data-i18n="set.attract">Chế độ chờ sự kiện: tự trình chiếu 7 trò khi không có ai chơi</span></label>
+          <label><span data-i18n="set.attractIdle">Bắt đầu sau (giây không thao tác)</span> <input id="attract-idle" type="number" min="20" max="600" step="10" value="60" /></label>
+          <label class="chk-row"><input type="checkbox" id="attract-board" /> <span data-i18n="set.attractBoard">Hiện bảng thành tích trong chế độ chờ</span></label>
+          <button type="button" id="btn-diagnostics" data-i18n="diag.open">🩺 Kiểm tra camera &amp; thiết lập trạm (Shift+C)</button>
+          <p class="hint" data-i18n="set.trackHint">Đeo găng đấm bốc: chọn “Găng tay”. Chế độ khớp ngón chính xác hơn với tay trần nhưng gần như không thấy găng kín.</p>
+        </div>
+        <div id="enemy-rows" class="enemy-rows"></div>
+        <div class="quotes-box">
+          <label for="custom-quotes" data-i18n="set.quotes">Câu nhắc “keep calm” của bạn</label>
+          <textarea id="custom-quotes" rows="3" data-i18n-placeholder="set.quotesPh" placeholder="VD: Deadline chỉ là con số, Hít sâu rồi tính tiếp, Mai rồi tính"></textarea>
+          <p class="hint"><span data-i18n-rich="set.quotesHint"></span> <span id="quotes-count"></span></p>
+          <div id="quote-chips" class="chips"></div>
+        </div>
+        <label id="mic-pick" class="mic-pick" hidden><span data-i18n="set.mic">🎙️ Micro ghi âm</span> <select id="mic-select"></select></label>
+        <p class="hint" data-i18n="set.voiceHint">Bấm 🎙️ để ghi tiếng kêu của bạn cho từng kẻ thù (tối đa 2 giây, lưu ngay trên máy). Chưa ghi thì dùng tiếng kêu mặc định “Á”, “Hự”, “Ựa”.</p>
+        <p class="hint" data-i18n="set.photoHint">Ảnh đối thủ chỉ lưu trên máy bạn.</p>
+        <fieldset class="pwa-settings">
+          <legend data-i18n="set.app">Ứng dụng &amp; dữ liệu trên máy</legend>
+          <div class="pwa-box" data-pwa-box>
+                <button type="button" class="btn3d btn-ghost btn-sm" data-pwa="home"><span data-i18n="set.addHome">➕ THÊM VÀO MÀN HÌNH CHÍNH</span></button>
+                <button type="button" class="btn3d btn-violet btn-sm" data-pwa="install" hidden><span data-i18n="home.install">📲 LƯU GAME VỀ THIẾT BỊ</span></button>
+                <button type="button" class="btn3d btn-ghost btn-sm" data-pwa="offline"><span data-i18n="home.prepareOffline">⬇️ CHUẨN BỊ CHƠI OFFLINE</span></button>
+                <div class="pwa-progress" data-pwa="progress" hidden><i></i></div>
+                <p class="pwa-status" data-pwa="status" role="status"></p>
+              </div>
+          <p class="hint" data-pwa="storage"></p>
+          <div class="row-start">
+            <button type="button" id="btn-backup" data-i18n="set.backup">💾 Sao lưu dữ liệu (file)</button>
+            <label class="file-btn"><span data-i18n="set.restore">♻️ Khôi phục từ file</span><input id="restore-file" type="file" accept="application/json,.json" hidden /></label>
+          </div>
+          <p class="hint" id="backup-status" role="status" data-i18n="set.backupHint">Sao lưu gồm sự kiện, giao diện, ảnh logo/nền, thể lệ, combo và lịch sử thi đấu. Trình duyệt có thể xoá dữ liệu website — hãy sao lưu trước và sau mỗi sự kiện.</p>
+        </fieldset>
+        <div class="row-end">
+          <button value="cancel" data-i18n="common.cancel">Huỷ</button>
+          <button value="save" class="primary" data-i18n="common.save">Lưu</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="share-dialog">
+      <form method="dialog" class="card share">
+        <h2 data-i18n="share.title">Rủ bạn bè cùng đấm 🥊</h2>
+        <div id="share-list" class="share-list"></div>
+        <p id="share-status" class="hint" role="status"></p>
+        <div class="row-end"><button value="close" data-i18n="common.close">Đóng</button></div>
+      </form>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+    <!-- Cloudflare Web Analytics --><script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "bdc78e904de54cf7bfe2693ca5539568"}'></script><!-- End Cloudflare Web Analytics -->
+  </body>
+</html>

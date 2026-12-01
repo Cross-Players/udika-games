@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="future-tech">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G01: ĐƯỜNG ĐUA BỨT PHÁ – Speed Racing | UDIKA STUDIO</title>
+  <link rel="stylesheet" href="/shared.css" />
+  <style>
+    /* RPM Segmented Tachometer Bar */
+    .rpm-bar {
+      display: grid;
+      grid-template-columns: repeat(25, 1fr);
+      gap: 3px;
+      height: 16px;
+      padding: 3px;
+      background: var(--bg-inset);
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      margin: 8px 0 6px;
+    }
+    .rpm-seg {
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.08);
+      transition: background 80ms linear, box-shadow 80ms linear;
+    }
+    .rpm-seg.on-low { background: #06b6d4; box-shadow: 0 0 6px rgba(6, 182, 212, 0.6); }
+    .rpm-seg.on-mid { background: #f59e0b; box-shadow: 0 0 6px rgba(245, 158, 11, 0.6); }
+    .rpm-seg.on-max { background: #f43f5e; box-shadow: 0 0 8px rgba(244, 63, 94, 0.8); }
+
+    /* 3-Lane Highway Selector */
+    .lane-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 10px 0 14px;
+    }
+    .lane-btn {
+      position: relative;
+      padding: 14px 8px;
+      border-radius: var(--r-md);
+      background:
+        linear-gradient(90deg, transparent 48%, rgba(255,255,255,0.06) 50%, transparent 52%),
+        rgba(9, 16, 34, 0.92);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-family: var(--font-sans);
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+      transition: transform var(--dur-micro) var(--ease-spring), border-color var(--dur-micro) var(--ease-out), background var(--dur-micro) var(--ease-out);
+    }
+    .lane-btn.selected {
+      border-color: var(--cyan-bright);
+      background: linear-gradient(180deg, rgba(6, 182, 212, 0.32), rgba(14, 116, 144, 0.2));
+      box-shadow: 0 0 22px rgba(6, 182, 212, 0.42), inset 0 1px 0 rgba(255,255,255,0.25);
+      transform: translateY(-2px);
+    }
+    .lane-btn.hazard {
+      border-bottom-color: rgba(239, 68, 68, 0.65);
+    }
+    .lane-btn.battery {
+      border-bottom-color: rgba(16, 185, 129, 0.75);
+    }
+
+    /* Tactile 3D Arcade Accelerator Pedal */
+    .tap-pedal {
+      width: 100%;
+      height: 158px;
+      border-radius: 22px;
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 800;
+      background:
+        repeating-linear-gradient(-45deg, rgba(255,255,255,0.05) 0 10px, transparent 10px 20px),
+        linear-gradient(180deg, #22d3ee 0%, #0284c7 65%, #1d4ed8 100%);
+      color: #030816;
+      border: 2px solid #a5f3fc;
+      box-shadow: 0 8px 0 #0c4a6e, 0 16px 36px rgba(6, 182, 212, 0.45);
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transform-origin: center bottom;
+      transition: transform 75ms var(--ease-spring), box-shadow 75ms ease;
+    }
+    .tap-pedal:active:not(:disabled) {
+      transform: translateY(6px) scale(0.98, 0.94);
+      box-shadow: 0 2px 0 #0c4a6e, 0 6px 18px rgba(6, 182, 212, 0.55);
+    }
+    .tap-pedal:disabled {
+      opacity: 0.38;
+      filter: grayscale(0.5);
+      cursor: not-allowed;
+    }
+
+    /* LED Asphalt Circuit Stage */
+    @keyframes roadScroll {
+      from { background-position: 0 0; }
+      to { background-position: -80px 0; }
+    }
+    .asphalt-stage {
+      background: linear-gradient(180deg, #060d1f 0%, #0b1326 100%);
+      border: 2px solid var(--border-accent);
+      border-radius: var(--r-xl);
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+    }
+    .track-lane-row {
+      display: grid;
+      grid-template-columns: 42px 210px 1fr 105px;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      margin-bottom: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+    }
+    @media (max-width: 720px) {
+      .track-lane-row {
+        grid-template-columns: 36px 120px 1fr 80px;
+      }
+    }
+    .asphalt-strip {
+      height: 34px;
+      background-color: #090e1a;
+      background-image: repeating-linear-gradient(90deg, rgba(255,255,255,0.16) 0 18px, transparent 18px 40px);
+      background-size: 80px 2px;
+      background-repeat: repeat-x;
+      background-position: center;
+      border-radius: 999px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .asphalt-strip.moving {
+      animation: roadScroll 0.85s linear infinite;
+    }
+    .car-progress {
+      height: 100%;
+      background: linear-gradient(90deg, rgba(2, 132, 199, 0.35), rgba(34, 211, 238, 0.85));
+      border-radius: 999px;
+      transition: width 320ms var(--ease-out);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+      position: relative;
+    }
+    .car-progress.nitro-glow {
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.35), #fde047);
+      box-shadow: 0 0 18px rgba(253, 224, 71, 0.65);
+    }
+    .car-sprite {
+      font-size: 1.3rem;
+      transform: scaleX(-1);
+      display: inline-block;
+      filter: drop-shadow(0 2px 6px rgba(0,0,0,0.8));
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <a href="/" class="brand-logo">
+        <span class="brand-badge">G01</span>
+        <span>ĐƯỜNG ĐUA BỨT PHÁ • PIN: <strong id="hdr-pin">1001</strong></span>
+      </a>
+      <span class="badge badge-cyan" id="hdr-status">LOBBY</span>
+    </div>
+
+    <div class="role-switcher" role="tablist">
+      <button class="role-btn active" data-role="player" onclick="setRole('player')">📱 Điện Thoại</button>
+      <button class="role-btn" data-role="mc" onclick="setRole('mc')">🎤 Máy MC</button>
+      <button class="role-btn" data-role="led" onclick="setRole('led')">📺 Màn Hình LED</button>
+      <button class="role-btn" data-role="tech" onclick="setRole('tech')">📈 Kỹ Thuật</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. MOBILE TELEMETRY COCKPIT -->
+    <section id="view-player" style="max-width:520px;margin:0 auto">
+      <div id="join-card" class="card">
+        <div class="badge badge-cyan" style="margin-bottom:10px">TELEMETRY COCKPIT • 12 NHỊP</div>
+        <h2 style="margin-bottom:14px">🏎️ Đăng Ký Tay Đua Bứt Phá</h2>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div>
+            <label for="inp-code">Mã Nhân Viên / Số Xe</label>
+            <input type="text" id="inp-code" placeholder="VD: NV01" />
+          </div>
+          <div>
+            <label for="inp-name">Họ và Tên Tay Đua</label>
+            <input type="text" id="inp-name" placeholder="VD: Nguyễn Văn A" />
+          </div>
+          <button class="btn btn-gold" style="padding:13px;font-size:1rem" onclick="joinGame()">🚀 Khởi Động Động Cơ</button>
+        </div>
+      </div>
+
+      <div id="cockpit-card" class="card" style="display:none">
+        <!-- Top Driver Telemetry -->
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div>
+            <div style="font-family:var(--font-display);font-weight:800;font-size:1.15rem" id="p-name">Tay Đua</div>
+            <div style="font-family:var(--font-mono);font-size:0.76rem;color:var(--text-muted)" id="p-code">NV001</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-family:var(--font-display);font-size:1.65rem;font-weight:800;color:var(--cyan-bright)" id="p-dist">0.00 m</div>
+            <div style="font-family:var(--font-mono);font-size:0.76rem;color:var(--text-secondary)">Bình Nitro: <strong style="color:#fde047" id="p-nitro">⚡ 1</strong></div>
+          </div>
+        </div>
+
+        <!-- Heat & RPM Dashboard -->
+        <div class="stat-box" style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="badge badge-cyan" id="p-heat-label">NHỊP 0 / 12</span>
+            <span style="font-family:var(--font-mono);font-size:0.8rem;color:var(--text-secondary)" id="p-tap-counter">RPM: 0 / 25 TAP</span>
+          </div>
+          <div style="font-family:var(--font-display);font-size:1.25rem;font-weight:800;color:#fde047;margin:8px 0 4px" id="p-phase-banner">
+            CHỜ MC PHẤT CỜ XUẤT PHÁT
+          </div>
+          <div class="rpm-bar" id="p-rpm-bar" aria-hidden="true"></div>
+        </div>
+
+        <!-- 3 Lanes Highway Selector -->
+        <div style="font-family:var(--font-mono);font-size:0.75rem;font-weight:700;color:var(--text-secondary)">
+          🛣️ ĐÁNH LÁI CHỌN LÀN (NÉ VẬT CẢN 🚧 -25% • ĂN PIN 🔋 +1 NITRO):
+        </div>
+        <div class="lane-grid" id="p-lanes">
+          <button class="lane-btn" onclick="chooseLane(0)" id="lane-btn-0">Làn Trái</button>
+          <button class="lane-btn selected" onclick="chooseLane(1)" id="lane-btn-1">Làn Giữa</button>
+          <button class="lane-btn" onclick="chooseLane(2)" id="lane-btn-2">Làn Phải</button>
+        </div>
+
+        <!-- Nitro Button -->
+        <button class="btn btn-gold" id="btn-nitro" style="width:100%;margin-bottom:14px;padding:13px" onclick="toggleNitro()">
+          ⚡ KÍCH HOẠT NITRO NHỊP NÀY (×1.35 QUÃNG ĐƯỜNG)
+        </button>
+
+        <!-- Tactile 3D Accelerator Pedal -->
+        <button class="tap-pedal" id="btn-tap" onpointerdown="handleTap(event)">
+          <span>🔥 ĐẠP GA BỨT TỐC</span>
+          <span style="font-family:var(--font-mono);font-size:0.76rem;font-weight:700;opacity:0.85">
+            1 NGÓN TAY • TỐI ĐA 5 TAP/GIÂY (25 TAP/NHỊP)
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. MC CONTROL DECK -->
+    <section id="view-mc" style="display:none">
+      <div class="card" style="margin-bottom:20px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px">
+          <div>
+            <h2>🎤 Bàn Điều Khiển MC – ĐƯỜNG ĐUA BỨT PHÁ (PIN: <span id="mc-pin">1001</span>)</h2>
+            <p style="color:var(--text-secondary);font-size:0.88rem;margin-top:4px">
+              12 nhịp × 8 giây (5s tăng tốc, 2s chuyển làn & bật Nitro, 1s tính điểm). Không biến cuộc đua thành thi bấm mỏi tay!
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-outline" onclick="UDIKA.showJoinModal(pin, 'G01: Đường Đua Bứt Phá', '/speed-racing')">📲 QR Tham Gia</button>
+            <button class="btn btn-outline" onclick="sendCmd('SEED_DEMO', {count: 10})">🤖 +10 Xe Mô Phỏng</button>
+            <button class="btn btn-outline" onclick="sendCmd('SET_MODE', {mode: roomSnap?.config?.mode === 'TEAM' ? 'INDIVIDUAL' : 'TEAM'})" id="btn-mode-switch">👥 Chế độ: INDIVIDUAL</button>
+            <button class="btn btn-outline" onclick="sendCmd('LOCK_READY')">🔒 Khóa Xuất Phát</button>
+            <button class="btn btn-gold" onclick="sendCmd('START_GAME')">🏁 PHẤT CỜ ĐUA</button>
+            <button class="btn btn-outline" onclick="sendCmd('PAUSE_GAME')">⏸️ Pause</button>
+            <button class="btn btn-outline" onclick="sendCmd('RESUME_GAME')">▶️ Resume</button>
+            <button class="btn btn-outline" onclick="sendCmd('INVALIDATE_ROUND')">🔄 Hủy Nhịp Lỗi</button>
+            <button class="btn btn-emerald" onclick="sendCmd('PUBLISH_RESULTS')">🏆 Công Bố Bảng Vàng</button>
+            <button class="btn btn-red" onclick="sendCmd('EMERGENCY_STOP')">🛑 Dừng Khẩn Cấp</button>
+            <button class="btn btn-outline" onclick="sendCmd('RESET_ROOM')">♻️ Ván Mới</button>
+            <a id="mc-export-link" href="/api/rooms/1001/export.csv" class="btn btn-emerald">📥 Xuất CSV</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. LED STAGE CIRCUIT -->
+    <section id="view-led" style="display:none">
+      <div class="asphalt-stage">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:18px">
+          <div>
+            <span class="badge badge-cyan" id="led-heat-badge">NHỊP 0 / 12</span>
+            <h2 style="font-size:clamp(1.5rem, 2.8vw, 2.2rem);margin-top:6px" id="led-phase-title">ĐƯỜNG ĐUA BỨT PHÁ – GRAND PRIX</h2>
+          </div>
+          <div style="display:flex;gap:14px;align-items:center">
+            <div id="led-timer-ring"></div>
+            <div class="stat-box" style="padding:10px 18px">
+              <div class="stat-label">TAY ĐUA</div>
+              <div class="stat-value" style="font-size:1.55rem" id="led-players">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="led-lane-hazards" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px"></div>
+
+        <div id="led-race-tracks"></div>
+      </div>
+    </section>
+
+    <!-- 4. TECH TELEMETRY VIEW -->
+    <section id="view-tech" style="display:none">
+      <div class="grid-3" style="margin-bottom:20px">
+        <div class="stat-box">
+          <div class="stat-label">RTT P50 / P95 / P99</div>
+          <div class="stat-value" style="font-size:1.35rem" id="tech-rtt">32ms / 85ms / 140ms</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">EPOCH / STATE VERSION</div>
+          <div class="stat-value" style="font-size:1.35rem" id="tech-epoch">Epoch 1 / v1</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">ONLINE / MẤT KẾT NỐI</div>
+          <div class="stat-value" style="font-size:1.35rem" id="tech-conn">0 / 0</div>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:10px">📜 Nhật Ký Điều Khiển & Đối Soát Sự Cố</h3>
+        <div id="tech-audit" style="font-family:var(--font-mono);font-size:0.8rem;max-height:340px;overflow-y:auto"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/shared.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const pin = params.get('pin') || '1001';
+    let role = params.get('role') || 'player';
+    let sessionToken = localStorage.getItem(`udika_ses_${pin}`) || null;
+    let roomSnap = null;
+    let pendingTaps = 0;
+    let localTapsDisplayed = 0;
+
+    document.getElementById('hdr-pin').textContent = pin;
+    document.getElementById('mc-pin').textContent = pin;
+    document.getElementById('mc-export-link').href = `/api/rooms/${pin}/export.csv`;
+    if (params.get('name')) document.getElementById('inp-name').value = params.get('name');
+
+    function renderRpmBar(taps) {
+      const bar = document.getElementById('p-rpm-bar');
+      if (!bar) return;
+      let html = '';
+      for (let i = 1; i <= 25; i++) {
+        let cls = 'rpm-seg';
+        if (i <= taps) {
+          cls += i <= 12 ? ' on-low' : i <= 20 ? ' on-mid' : ' on-max';
+        }
+        html += `<div class="${cls}"></div>`;
+      }
+      bar.innerHTML = html;
+    }
+
+    function setRole(r) {
+      role = r;
+      document.querySelectorAll('.role-btn').forEach((b) => b.classList.toggle('active', b.dataset.role === r));
+      document.getElementById('view-player').style.display = r === 'player' ? 'block' : 'none';
+      document.getElementById('view-mc').style.display = r === 'mc' ? 'block' : 'none';
+      document.getElementById('view-led').style.display = r === 'led' || r === 'mc' ? 'block' : 'none';
+      document.getElementById('view-tech').style.display = r === 'tech' ? 'block' : 'none';
+      if (roomSnap) renderRoom();
+    }
+
+    function connectRoomStream() {
+      const url = `/api/rooms/${pin}/stream${sessionToken ? `?sessionToken=${encodeURIComponent(sessionToken)}` : ''}`;
+      const es = new EventSource(url);
+      es.addEventListener('room.state', (e) => {
+        roomSnap = JSON.parse(e.data);
+        renderRoom();
+      });
+      es.onerror = () => setTimeout(connectRoomStream, 3000);
+    }
+
+    async function joinGame() {
+      try {
+        const code = document.getElementById('inp-code').value.trim() || `RACER_${Math.floor(100 + Math.random() * 899)}`;
+        const name = document.getElementById('inp-name').value.trim() || `Tay Đua ${code}`;
+        const res = await UDIKA.api(`/api/rooms/${pin}/join`, 'POST', { code, name, sessionToken });
+        sessionToken = res.sessionToken;
+        localStorage.setItem(`udika_ses_${pin}`, sessionToken);
+        roomSnap = res.snapshot;
+        UDIKA.playSfx('boost');
+        UDIKA.toast('Đã vào buồng lái Telemetry!', 'success');
+        connectRoomStream();
+        renderRoom();
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    function handleTap(e) {
+      if (e && e.isPrimary === false) return;
+      if (!roomSnap || roomSnap.status !== 'RUNNING' || roomSnap.gameData.subPhase !== 'TAP') return;
+      if (localTapsDisplayed >= 25) {
+        UDIKA.spawnFloatingText(e, 'MAX 25!', 'crit');
+        return;
+      }
+      UDIKA.playSfx('tick');
+      UDIKA.haptic(12);
+      pendingTaps = Math.min(5, pendingTaps + 1);
+      localTapsDisplayed = Math.min(25, localTapsDisplayed + 1);
+      document.getElementById('p-tap-counter').textContent = `RPM: ${localTapsDisplayed} / 25 TAP`;
+      renderRpmBar(localTapsDisplayed);
+      UDIKA.spawnFloatingText(e, `+1 (${localTapsDisplayed}/25)`, localTapsDisplayed >= 20 ? 'crit' : 'gain');
+    }
+
+    setInterval(async () => {
+      if (pendingTaps > 0 && sessionToken && roomSnap && roomSnap.status === 'RUNNING') {
+        const count = pendingTaps;
+        pendingTaps = 0;
+        try {
+          await UDIKA.api(`/api/rooms/${pin}/action`, 'POST', {
+            sessionToken,
+            epoch: roomSnap.epoch,
+            actionId: `TAP_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            type: 'race.tap_batch',
+            payload: { count }
+          });
+        } catch (_) {}
+      }
+    }, 260);
+
+    async function chooseLane(laneIdx) {
+      if (!sessionToken || !roomSnap) return;
+      try {
+        UDIKA.playSfx('tick');
+        UDIKA.haptic(15);
+        const res = await UDIKA.api(`/api/rooms/${pin}/action`, 'POST', {
+          sessionToken,
+          epoch: roomSnap.epoch,
+          actionId: `LANE_${Date.now()}_${laneIdx}`,
+          type: 'race.lane',
+          payload: { lane: laneIdx }
+        });
+        roomSnap = res.snapshot;
+        renderRoom();
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function toggleNitro() {
+      if (!sessionToken || !roomSnap || !roomSnap.me) return;
+      try {
+        const current = roomSnap.me.speedRacing.nitroActivatedThisHeat;
+        UDIKA.playSfx('boost');
+        UDIKA.haptic([20, 40, 30]);
+        const res = await UDIKA.api(`/api/rooms/${pin}/action`, 'POST', {
+          sessionToken,
+          epoch: roomSnap.epoch,
+          actionId: `NITRO_${Date.now()}`,
+          type: 'race.nitro',
+          payload: { activate: !current }
+        });
+        roomSnap = res.snapshot;
+        if (!current) UDIKA.spawnFloatingText(document.getElementById('btn-nitro'), '⚡ NITRO ×1.35!', 'crit');
+        renderRoom();
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function sendCmd(command, payload = {}) {
+      try {
+        const res = await UDIKA.api(`/api/rooms/${pin}/command`, 'POST', { command, payload });
+        roomSnap = res.snapshot;
+        renderRoom();
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    function renderRoom() {
+      if (!roomSnap) return;
+      const gd = roomSnap.gameData;
+      document.getElementById('hdr-status').textContent = `${roomSnap.status} • ${roomSnap.config.mode}`;
+      document.getElementById('btn-mode-switch').textContent = `👥 Chế độ: ${roomSnap.config.mode}`;
+
+      const laneNames = ['Làn Trái', 'Làn Giữa', 'Làn Phải'];
+
+      if (roomSnap.me) {
+        document.getElementById('join-card').style.display = 'none';
+        document.getElementById('cockpit-card').style.display = 'block';
+        const sr = roomSnap.me.speedRacing;
+        localTapsDisplayed = sr.tapsThisHeat;
+
+        document.getElementById('p-name').textContent = roomSnap.me.name;
+        document.getElementById('p-code').textContent = `${roomSnap.me.code} ${roomSnap.me.teamId ? `• ${roomSnap.me.teamId}` : ''}`;
+        document.getElementById('p-dist').textContent = `${sr.distance.toFixed(2)} m`;
+        document.getElementById('p-nitro').textContent = `⚡ ${sr.nitroStock}`;
+        document.getElementById('p-heat-label').textContent = `NHỊP ${gd.currentHeat} / ${gd.totalHeats} • ${(gd.remainingMs / 1000).toFixed(1)}s`;
+
+        const phaseLabels = {
+          WAITING: 'CHỜ MC PHẤT CỜ XUẤT PHÁT',
+          TAP: '🔥 5 GIÂY ĐẠP GA TĂNG TỐC!',
+          CHOOSE_LANE: '🛣️ 2 GIÂY CHỐT LÀN ĐƯỜNG & NITRO!',
+          RESOLVE: '🏁 ĐANG TÍNH QUÃNG ĐƯỜNG NHỊP...'
+        };
+        document.getElementById('p-phase-banner').textContent = phaseLabels[gd.subPhase] || roomSnap.status;
+        document.getElementById('p-tap-counter').textContent = `RPM: ${sr.tapsThisHeat} / 25 TAP`;
+        renderRpmBar(sr.tapsThisHeat);
+
+        const activeLane = sr.pendingLane !== null ? sr.pendingLane : sr.lane;
+        [0, 1, 2].forEach((idx) => {
+          const btn = document.getElementById(`lane-btn-${idx}`);
+          const hasObs = (gd.obstacles || []).includes(idx);
+          const hasBat = gd.batteryLane === idx;
+          btn.className = `lane-btn ${activeLane === idx ? 'selected' : ''} ${hasObs ? 'hazard' : hasBat ? 'battery' : ''}`;
+          btn.innerHTML = `<div style="font-size:0.95rem">${laneNames[idx]}</div><div style="font-size:0.76rem;margin-top:4px;color:${hasObs ? '#fca5a5' : hasBat ? '#6ee7b7' : '#94a3b8'}">${hasObs ? '🚧 Vật cản (-25%)' : hasBat ? '🔋 Nạp Pin (+1⚡)' : '✅ Thông thoáng'}</div>`;
+        });
+
+        const nitroBtn = document.getElementById('btn-nitro');
+        nitroBtn.disabled = sr.nitroStock <= 0;
+        nitroBtn.textContent = sr.nitroActivatedThisHeat
+          ? '✅ ĐÃ NẠP NITRO NHỊP NÀY (×1.35 QUÃNG ĐƯỜNG)'
+          : `⚡ KÍCH HOẠT NITRO (Còn ${sr.nitroStock} bình)`;
+
+        document.getElementById('btn-tap').disabled = roomSnap.status !== 'RUNNING' || gd.subPhase !== 'TAP';
+      }
+
+      // LED Circuit View
+      document.getElementById('led-heat-badge').textContent = `NHỊP ${gd.currentHeat} / ${gd.totalHeats} ${gd.isFinalSprint ? '• 🔥 NƯỚC RÚT CHUNG KẾT!' : ''}`;
+      const maxPhaseSec = gd.subPhase === 'TAP' ? 5 : gd.subPhase === 'CHOOSE_LANE' ? 2 : 1.2;
+      document.getElementById('led-timer-ring').innerHTML = UDIKA.renderTimerRing((gd.remainingMs || 0) / 1000, maxPhaseSec);
+      document.getElementById('led-players').textContent = roomSnap.counts.totalPlayers;
+
+      document.getElementById('led-lane-hazards').innerHTML = [0, 1, 2]
+        .map((idx) => {
+          const hasObs = (gd.obstacles || []).includes(idx);
+          const hasBat = gd.batteryLane === idx;
+          return `<div class="stat-box" style="text-align:center;border-left-color:${hasObs ? '#ef4444' : hasBat ? '#10b981' : '#06b6d4'}">
+            <div style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text-muted)">LÀN SỐ ${idx + 1} – ${laneNames[idx].toUpperCase()}</div>
+            <div style="font-weight:800;font-size:1rem;margin-top:4px;color:${hasObs ? '#fca5a5' : hasBat ? '#6ee7b7' : '#fff'}">
+              ${hasObs ? '🚧 CHƯỚNG NGẠI VẬT (-25%)' : hasBat ? '🔋 TRẠM PIN (+1 NITRO)' : '🛣️ ĐƯỜNG ĐUA THÔNG THOÁNG'}
+            </div>
+          </div>`;
+        })
+        .join('');
+
+      const board = roomSnap.leaderboard || [];
+      const maxScore = Math.max(100, ...board.map((b) => b.score));
+      const roadMoving = roomSnap.status === 'RUNNING' && !UDIKA.reducedMotion;
+
+      document.getElementById('led-race-tracks').innerHTML =
+        board
+          .slice(0, 10)
+          .map((item) => {
+            const pct = Math.min(96, Math.max(9, (item.score / maxScore) * 95)).toFixed(1);
+            return `<div class="track-lane-row">
+              <div>${UDIKA.rankBadgeHtml(item.rank)}</div>
+              <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                <strong style="font-size:0.95rem">${UDIKA.escapeHtml(item.name)}</strong><br/>
+                <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-muted)">Làn ${item.lane + 1} • ⚡${item.nitroStock}</span>
+              </div>
+              <div class="asphalt-strip ${roadMoving ? 'moving' : ''}">
+                <div class="car-progress ${item.rank === 1 ? 'nitro-glow' : ''}" style="width:${pct}%">
+                  <span class="car-sprite">🏎️</span>
+                </div>
+              </div>
+              <div class="tabular" style="text-align:right;font-family:var(--font-mono);font-weight:800;color:var(--cyan-bright)">
+                ${item.score.toFixed(2)} m
+              </div>
+            </div>`;
+          })
+          .join('') || '<div style="text-align:center;color:var(--text-muted);padding:34px">Chưa có xe trên vạch xuất phát. Nhấn "+10 Xe Mô Phỏng" trên màn MC hoặc mở QR để tham gia!</div>';
+
+      document.getElementById('tech-epoch').textContent = `Epoch ${roomSnap.epoch} / v${roomSnap.stateVersion}`;
+      document.getElementById('tech-conn').textContent = `${roomSnap.counts.connectedCount} / ${roomSnap.counts.disconnectedCount}`;
+      document.getElementById('tech-audit').innerHTML = (roomSnap.auditLog || [])
+        .map((a) => `<div style="padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06)">[${UDIKA.escapeHtml(a.timestamp)}] <strong>${UDIKA.escapeHtml(a.actor)}</strong> • <code>${UDIKA.escapeHtml(a.action)}</code>: ${UDIKA.escapeHtml(a.details)}</div>`)
+        .join('');
+    }
+
+    renderRpmBar(0);
+    setRole(role);
+    connectRoomStream();
+  </script>
+</body>
+</html>

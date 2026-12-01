@@ -1,0 +1,9 @@
+data
+._*
+**/._*
+games/punch-calm/node_modules
+games/punch-calm/dist
+games/punch-calm/.test-build
+games/punch-calm/docs
+games/punch-calm/qa
+games/punch-calm/punchcalm-git-history.bundle

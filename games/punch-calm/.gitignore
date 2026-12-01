@@ -1,0 +1,12 @@
+node_modules
+dist
+.DS_Store
+.env.local
+public/mediapipe
+.env
+.test-build
+arena-loadtest.json
+arena-data/
+release/
+runtime/*/
+.build-tools/

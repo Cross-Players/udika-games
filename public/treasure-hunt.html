@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="luxury-gold">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G03: CUỘC CHIẾN KHO BÁU – Treasure Hunt | UDIKA STUDIO</title>
+  <link rel="stylesheet" href="/shared.css" />
+  <style>
+    /* 3D Relic Vault Grid (3x4) */
+    .vault-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 12px 0 16px;
+    }
+    .relic-chest {
+      aspect-ratio: 1.12;
+      border-radius: 16px;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(245, 158, 11, 0.16), transparent 68%),
+        linear-gradient(160deg, rgba(32, 25, 14, 0.95), rgba(12, 14, 24, 0.98));
+      border: 2px solid rgba(245, 158, 11, 0.35);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 8px;
+      text-align: center;
+      position: relative;
+      transition: transform var(--dur-micro) var(--ease-spring), border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+    }
+    .relic-chest:hover:not(.opened) {
+      transform: translateY(-3px);
+      border-color: var(--brand-bright);
+    }
+    .relic-chest.selected {
+      border-color: var(--emerald-bright);
+      background: radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.35), rgba(8, 28, 24, 0.95));
+      box-shadow: 0 0 24px rgba(16, 185, 129, 0.52);
+      transform: scale(1.04);
+    }
+    .relic-chest.opened-pos {
+      border-color: var(--brand-bright);
+      background: radial-gradient(circle at 50% 30%, rgba(245, 158, 11, 0.36), rgba(26, 20, 10, 0.96));
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.35);
+      cursor: default;
+    }
+    .relic-chest.opened-shielded {
+      border-color: var(--cyan-bright);
+      background: radial-gradient(circle at 50% 30%, rgba(6, 182, 212, 0.35), rgba(8, 24, 36, 0.96));
+      cursor: default;
+    }
+    .relic-chest.opened-neg {
+      border-color: #ef4444;
+      background: radial-gradient(circle at 50% 30%, rgba(239, 68, 68, 0.35), rgba(34, 10, 14, 0.96));
+      cursor: default;
+    }
+
+    /* Risk Strategy Cards */
+    .risk-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .risk-card {
+      padding: 12px 10px;
+      border-radius: var(--r-md);
+      background: var(--bg-inset);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-family: var(--font-sans);
+      font-weight: 800;
+      cursor: pointer;
+      transition: all var(--dur-micro) var(--ease-spring);
+    }
+    .risk-card.active-safe {
+      border-color: var(--cyan-bright);
+      background: rgba(6, 182, 212, 0.2);
+      box-shadow: 0 0 18px rgba(6, 182, 212, 0.3);
+    }
+    .risk-card.active-risk {
+      border-color: #f97316;
+      background: linear-gradient(135deg, rgba(249, 115, 22, 0.28), rgba(239, 68, 68, 0.22));
+      box-shadow: 0 0 22px rgba(249, 115, 22, 0.42);
+    }
+
+    /* Shield Orb Pill */
+    .shield-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(6, 182, 212, 0.12);
+      padding: 10px 14px;
+      border-radius: var(--r-sm);
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      margin-bottom: 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <a href="/" class="brand-logo">
+        <span class="brand-badge">G03</span>
+        <span>CUỘC CHIẾN KHO BÁU • PIN: <strong id="hdr-pin">1003</strong></span>
+      </a>
+      <span class="badge badge-gold" id="hdr-status">LOBBY</span>
+    </div>
+
+    <div class="role-switcher" role="tablist">
+      <button class="role-btn active" data-role="player" onclick="setRole('player')">📱 Điện Thoại</button>
+      <button class="role-btn" data-role="mc" onclick="setRole('mc')">🎤 Máy MC</button>
+      <button class="role-btn" data-role="led" onclick="setRole('led')">📺 Màn Hình LED</button>
+      <button class="role-btn" data-role="tech" onclick="setRole('tech')">📈 Kỹ Thuật</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. MOBILE RELIC EXPLORER -->
+    <section id="view-player" style="max-width:540px;margin:0 auto">
+      <div id="join-card" class="card">
+        <div class="badge badge-gold" style="margin-bottom:10px">RELIC VAULT • 12 RƯƠNG BÍ MẬT</div>
+        <h2 style="margin-bottom:14px">💎 Nhận Bản Đồ Kho Báu Cá Nhân</h2>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div>
+            <label for="inp-code">Mã Nhân Viên / Thám Hiểm</label>
+            <input type="text" id="inp-code" placeholder="VD: NV03" />
+          </div>
+          <div>
+            <label for="inp-name">Họ và Tên</label>
+            <input type="text" id="inp-name" placeholder="VD: Phạm Minh D" />
+          </div>
+          <button class="btn btn-gold" style="padding:13px;font-size:1rem" onclick="joinGame()">🗺️ Khởi Tạo Bản Đồ 3×4</button>
+        </div>
+      </div>
+
+      <div id="map-card" class="card" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div>
+            <div style="font-family:var(--font-display);font-weight:800;font-size:1.15rem" id="p-name">Nhà Thám Hiểm</div>
+            <div style="font-family:var(--font-mono);font-size:0.76rem;color:var(--text-muted)">
+              Vòng <strong id="p-round">0/4</strong> • Đã mở: <strong id="p-opened">0/4</strong> rương
+            </div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-family:var(--font-display);font-size:1.65rem;font-weight:800;color:var(--brand-bright)" id="p-score">500 đ</div>
+            <div style="font-family:var(--font-mono);font-size:0.8rem;color:var(--cyan-bright);font-weight:800" id="p-shields">🛡️ Khiên: ○ ○ (0/2)</div>
+          </div>
+        </div>
+
+        <!-- Clue Box -->
+        <div id="clue-box" class="stat-box" style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+            <span class="badge badge-gold" id="p-phase-badge">PHA MANH MỐI</span>
+            <div id="p-timer-ring"></div>
+          </div>
+          <div style="font-weight:700;margin:8px 0;color:#fff" id="p-clue-prompt">
+            Giải mật mã ngắn để nạp +1 Khiên Hộ Mệnh chống bẫy!
+          </div>
+          <div id="p-clue-options" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+        </div>
+
+        <!-- Risk Mode & Shield Activation -->
+        <div style="font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:var(--text-secondary);margin-bottom:6px">
+          1. CHỌN HỆ SỐ RỦI RO & KHIÊN HỘ MỆNH:
+        </div>
+        <div class="risk-bar">
+          <button class="risk-card active-safe" id="risk-SAFE" onclick="setRisk('SAFE')">
+            <div style="font-size:0.96rem">🧭 AN TOÀN (×1.0)</div>
+            <div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-muted);margin-top:2px">Giữ nguyên giá trị rương</div>
+          </button>
+          <button class="risk-card" id="risk-RISK" onclick="setRisk('RISK')">
+            <div style="font-size:0.96rem">🔥 MẠO HIỂM (×1.5)</div>
+            <div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-muted);margin-top:2px">Nhân 1.5 cả kho báu & bẫy</div>
+          </button>
+        </div>
+
+        <label class="shield-bar" for="chk-shield" style="text-transform:none;margin-bottom:12px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <input type="checkbox" id="chk-shield" style="width:18px;height:18px" />
+            <span style="font-size:0.86rem;color:#fff;font-weight:700">🛡️ Bật Khiên Hộ Mệnh (Chỉ tốn khiên nếu mở trúng bẫy âm)</span>
+          </div>
+        </label>
+
+        <!-- 3x4 Vault Grid -->
+        <div style="font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:var(--text-secondary)">
+          2. CHẠM CHỌN 01 RƯƠNG CỔ VẬT CHƯA MỞ (LƯỚI 3×4):
+        </div>
+        <div class="vault-grid" id="p-grid"></div>
+
+        <button class="btn btn-gold" id="btn-confirm-open" style="width:100%;padding:14px;font-size:1rem" onclick="confirmOpenCell()">
+          🗝️ XÁC NHẬN MỞ RƯƠNG ĐÃ CHỌN
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. MC CONTROL DECK -->
+    <section id="view-mc" style="display:none">
+      <div class="card" style="margin-bottom:20px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px">
+          <div>
+            <h2>🎤 Bàn Điều Khiển MC – TREASURE HUNT (PIN: <span id="mc-pin">1003</span>)</h2>
+            <p style="color:var(--text-secondary);font-size:0.88rem;margin-top:4px">
+              Khởi điểm 500đ • 4 vòng (10s giải manh mối lấy Khiên, 15s chọn rương & hệ số Mạo hiểm ×1.5, 5s công bố).
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-outline" onclick="UDIKA.showJoinModal(pin, 'G03: Cuộc Chiến Kho Báu', '/treasure-hunt')">📲 QR Tham Gia</button>
+            <button class="btn btn-outline" onclick="sendCmd('SEED_DEMO', {count: 12})">🤖 +12 Thám Hiểm Mô Phỏng</button>
+            <button class="btn btn-outline" onclick="sendCmd('LOCK_READY')">🔒 Khóa Danh Sách</button>
+            <button class="btn btn-gold" onclick="sendCmd('START_GAME')">💎 MỞ KHO BÁU</button>
+            <button class="btn btn-outline" onclick="sendCmd('NEXT_STEP')">⏭️ Chuyển Pha / Vòng Tiếp</button>
+            <button class="btn btn-outline" onclick="sendCmd('PAUSE_GAME')">⏸️ Pause</button>
+            <button class="btn btn-outline" onclick="sendCmd('RESUME_GAME')">▶️ Resume</button>
+            <button class="btn btn-outline" onclick="sendCmd('INVALIDATE_ROUND')">🔄 Hủy Vòng Lỗi</button>
+            <button class="btn btn-emerald" onclick="sendCmd('PUBLISH_RESULTS')">🏆 Công Bố Bảng Vàng</button>
+            <button class="btn btn-red" onclick="sendCmd('EMERGENCY_STOP')">🛑 Dừng Khẩn Cấp</button>
+            <button class="btn btn-outline" onclick="sendCmd('RESET_ROOM')">♻️ Ván Mới</button>
+            <a id="mc-export-link" href="/api/rooms/1003/export.csv" class="btn btn-emerald">📥 Xuất CSV</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. LED STAGE VIEW -->
+    <section id="view-led" style="display:none">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-bottom:18px">
+          <div>
+            <span class="badge badge-gold" id="led-round-badge">VÒNG 0 / 4</span>
+            <h2 style="font-size:clamp(1.5rem, 2.8vw, 2.2rem);margin-top:6px">CUỘC CHIẾN KHO BÁU – ĐẤU TRƯỜNG THÁM HIỂM</h2>
+          </div>
+          <div style="display:flex;gap:14px;align-items:center">
+            <div class="stat-box" style="padding:10px 18px">
+              <div class="stat-label">ĐÃ MỞ RƯƠNG</div>
+              <div class="stat-value" style="font-size:1.55rem" id="led-opened">0</div>
+            </div>
+            <div id="led-timer-ring"></div>
+          </div>
+        </div>
+
+        <div class="stat-box" style="text-align:center;padding:18px;margin-bottom:18px">
+          <div style="font-family:var(--font-mono);font-size:0.78rem;color:var(--brand-bright);font-weight:800">
+            🗺️ CƠ CẤU 12 RƯƠNG TƯƠNG ĐƯƠNG MỖI NGƯỜI (XÁO TRỘN CSPRNG ĐỘC LẬP • BẢO MẬT VỊ TRÍ TUYỆT ĐỐI):
+          </div>
+          <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <span class="badge badge-gold">💎 2 × (+500đ)</span>
+            <span class="badge badge-gold">👑 2 × (+300đ)</span>
+            <span class="badge badge-green">🪙 2 × (+200đ)</span>
+            <span class="badge badge-green">✨ 2 × (+100đ)</span>
+            <span class="badge badge-cyan">📦 1 × (0đ)</span>
+            <span class="badge badge-red">💣 2 × (-100đ)</span>
+            <span class="badge badge-red">💀 1 × (-200đ)</span>
+          </div>
+        </div>
+
+        <h3 style="margin-bottom:10px">🏆 Bảng Xếp Hạng Thợ Săn Kho Báu</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Hạng</th>
+              <th>Mã Số</th>
+              <th>Họ và Tên</th>
+              <th>Tổng Điểm & Khiên</th>
+            </tr>
+          </thead>
+          <tbody id="led-board-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. TECH VIEW -->
+    <section id="view-tech" style="display:none">
+      <div class="card">
+        <h3>📈 Giám Sát Kỹ Thuật & Nhật Ký</h3>
+        <div id="tech-audit" style="font-family:var(--font-mono);font-size:0.8rem;margin-top:12px;max-height:360px;overflow-y:auto"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/shared.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const pin = params.get('pin') || '1003';
+    let role = params.get('role') || 'player';
+    let sessionToken = localStorage.getItem(`udika_ses_${pin}`) || null;
+    let roomSnap = null;
+    let selectedCellId = null;
+    let selectedRisk = 'SAFE';
+
+    document.getElementById('hdr-pin').textContent = pin;
+    document.getElementById('mc-pin').textContent = pin;
+    document.getElementById('mc-export-link').href = `/api/rooms/${pin}/export.csv`;
+    if (params.get('name')) document.getElementById('inp-name').value = params.get('name');
+
+    function setRole(r) {
+      role = r;
+      document.querySelectorAll('.role-btn').forEach((b) => b.classList.toggle('active', b.dataset.role === r));
+      document.getElementById('view-player').style.display = r === 'player' ? 'block' : 'none';
+      document.getElementById('view-mc').style.display = r === 'mc' ? 'block' : 'none';
+      document.getElementById('view-led').style.display = r === 'led' || r === 'mc' ? 'block' : 'none';
+      document.getElementById('view-tech').style.display = r === 'tech' ? 'block' : 'none';
+      if (roomSnap) renderRoom();
+    }
+
+    function connectRoomStream() {
+      const url = `/api/rooms/${pin}/stream${sessionToken ? `?sessionToken=${encodeURIComponent(sessionToken)}` : ''}`;
+      const es = new EventSource(url);
+      es.addEventListener('room.state', (e) => {
+        roomSnap = JSON.parse(e.data);
+        renderRoom();
+      });
+      es.onerror = () => setTimeout(connectRoomStream, 3000);
+    }
+
+    async function joinGame() {
+      try {
+        const code = document.getElementById('inp-code').value.trim() || `HUNT_${Math.floor(100 + Math.random() * 899)}`;
+        const name = document.getElementById('inp-name').value.trim() || `Thám Hiểm ${code}`;
+        const res = await UDIKA.api(`/api/rooms/${pin}/join`, 'POST', { code, name, sessionToken });
+        sessionToken = res.sessionToken;
+        localStorage.setItem(`udika_ses_${pin}`, sessionToken);
+        roomSnap = res.snapshot;
+        UDIKA.playSfx('green');
+        connectRoomStream();
+        renderRoom();
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    function setRisk(mode) {
+      UDIKA.playSfx('tick');
+      selectedRisk = mode;
+      document.getElementById('risk-SAFE').className = `risk-card ${mode === 'SAFE' ? 'active-safe' : ''}`;
+      document.getElementById('risk-RISK').className = `risk-card ${mode === 'RISK' ? 'active-risk' : ''}`;
+    }
+
+    function selectCell(cellId) {
+      UDIKA.playSfx('tick');
+      UDIKA.haptic(12);
+      selectedCellId = cellId;
+      renderRoom();
+    }
+
+    async function submitClue(optionId, btnEl) {
+      if (!sessionToken || !roomSnap) return;
+      try {
+        UDIKA.playSfx('tick');
+        const res = await UDIKA.api(`/api/rooms/${pin}/action`, 'POST', {
+          sessionToken,
+          epoch: roomSnap.epoch,
+          actionId: `CLUE_R${roomSnap.gameData.currentRound}_${Date.now()}`,
+          type: 'clue.submit',
+          payload: { optionId }
+        });
+        roomSnap = res.snapshot;
+        if (res.ack.correct) {
+          UDIKA.playSfx('green');
+          UDIKA.haptic([20, 40, 20]);
+          if (btnEl) UDIKA.spawnFloatingText(btnEl, '+1 🛡️ KHIÊN!', 'crit');
+          UDIKA.toast('🎉 Giải mã chính xác! +1 Khiên Hộ Mệnh!', 'success');
+        } else {
+          UDIKA.toast('Mật mã chưa khớp ở vòng này', 'info');
+        }
+        renderRoom();
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function confirmOpenCell() {
+      if (selectedCellId === null) return UDIKA.toast('Hãy chạm chọn 1 rương cổ vật chưa mở!', 'error');
+      if (!sessionToken || !roomSnap) return;
+      try {
+        const useShield = document.getElementById('chk-shield').checked;
+        const btnOpen = document.getElementById('btn-confirm-open');
+        const res = await UDIKA.api(`/api/rooms/${pin}/action`, 'POST', {
+          sessionToken,
+          epoch: roomSnap.epoch,
+          actionId: `OPEN_R${roomSnap.gameData.currentRound}_C${selectedCellId}`,
+          type: 'treasure.open',
+          payload: {
+            cellId: selectedCellId,
+            riskMode: selectedRisk,
+            shield: useShield
+          }
+        });
+        roomSnap = res.snapshot;
+        selectedCellId = null;
+        const ack = res.ack;
+        if (ack.openedCell?.shieldConsumed) {
+          UDIKA.playSfx('green');
+          UDIKA.haptic([30, 30]);
+          UDIKA.spawnFloatingText(btnOpen, '🛡️ CHẶN BẪY (0đ)!', 'crit');
+          UDIKA.toast('🛡️ Khiên Hộ Mệnh đã chặn đứng bẫy điểm âm!', 'success');
+        } else if (ack.delta >= 0) {
+          UDIKA.playSfx('win');
+          UDIKA.haptic([25, 50, 35]);
+          UDIKA.spawnFloatingText(btnOpen, `+${ack.delta}đ 💎`, ack.delta >= 300 ? 'crit' : 'gain');
+          UDIKA.toast(`💎 Mở trúng kho báu: +${ack.delta} điểm!`, 'success');
+        } else {
+          UDIKA.playSfx('penalty');
+          UDIKA.haptic([60, 40, 60]);
+          UDIKA.shakeElement(document.getElementById('map-card'), 0.65);
+          UDIKA.spawnFloatingText(btnOpen, `${ack.delta}đ 💣`, 'loss');
+          UDIKA.toast(`💥 Trúng bẫy cổ vật: ${ack.delta} điểm!`, 'error');
+        }
+        renderRoom();
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function sendCmd(command, payload = {}) {
+      try {
+        const res = await UDIKA.api(`/api/rooms/${pin}/command`, 'POST', { command, payload });
+        roomSnap = res.snapshot;
+        renderRoom();
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    function renderRoom() {
+      if (!roomSnap) return;
+      const gd = roomSnap.gameData;
+      const remSec = (gd.remainingMs || 0) / 1000;
+      const maxPhaseSec = gd.subPhase === 'CLUE' ? 10 : gd.subPhase === 'OPEN' ? 15 : 5;
+      document.getElementById('hdr-status').textContent = `${roomSnap.status} • ${gd.subPhase || ''}`;
+
+      if (roomSnap.me) {
+        document.getElementById('join-card').style.display = 'none';
+        document.getElementById('map-card').style.display = 'block';
+        const th = roomSnap.me.treasureHunt;
+        const openedCount = Object.keys(th.openActions || {}).length;
+
+        document.getElementById('p-name').textContent = roomSnap.me.name;
+        document.getElementById('p-round').textContent = `${gd.currentRound}/${gd.totalRounds}`;
+        document.getElementById('p-opened').textContent = `${openedCount}/4`;
+        document.getElementById('p-score').textContent = `${th.score} đ`;
+        const orbs = `${th.shields >= 1 ? '🛡️' : '○'} ${th.shields >= 2 ? '🛡️' : '○'}`;
+        document.getElementById('p-shields').textContent = `Khiên: ${orbs} (${th.shields}/2)`;
+        document.getElementById('p-timer-ring').innerHTML = UDIKA.renderTimerRing(remSec, maxPhaseSec);
+
+        const chkShield = document.getElementById('chk-shield');
+        if (th.shields <= 0) {
+          chkShield.checked = false;
+          chkShield.disabled = true;
+        } else {
+          chkShield.disabled = false;
+        }
+
+        const phaseMap = {
+          WAITING: 'CHỜ MỞ CỬA HẦM',
+          CLUE: '🧠 10 GIÂY GIẢI MÃ SĂN KHIÊN',
+          OPEN: '🗝️ 15 GIÂY CHỌN RƯƠNG & HỆ SỐ',
+          REVEAL: '✨ TỔNG KẾT ĐIỂM VÒNG'
+        };
+        document.getElementById('p-phase-badge').textContent = phaseMap[gd.subPhase] || gd.subPhase;
+
+        if (gd.clue) {
+          const answeredClue = th.clueAnswers[gd.currentRound];
+          document.getElementById('p-clue-prompt').textContent = gd.clue.prompt;
+          document.getElementById('p-clue-options').innerHTML = (gd.clue.options || [])
+            .map(
+              (o) => `<button class="btn ${answeredClue?.optionId === o.id ? 'btn-gold' : 'btn-outline'}"
+                style="padding:7px 14px;font-size:0.84rem"
+                ${gd.subPhase !== 'CLUE' || answeredClue ? 'disabled' : ''}
+                onclick="submitClue('${o.id}', this)">
+                ${UDIKA.escapeHtml(o.id)}. ${UDIKA.escapeHtml(o.label)}
+              </button>`
+            )
+            .join('');
+        }
+
+        document.getElementById('p-grid').innerHTML = (th.cells || [])
+          .map((c) => {
+            if (c.opened) {
+              const isPos = c.value >= 0;
+              const cls = isPos ? 'opened-pos' : c.shieldUsed ? 'opened-shielded' : 'opened-neg';
+              const icon = c.value >= 300 ? '👑' : isPos ? '💎' : c.shieldUsed ? '🛡️' : '💣';
+              return `<div class="relic-chest opened ${cls} pop-anim">
+                <div style="font-size:1.45rem;line-height:1">${icon}</div>
+                <div class="tabular" style="font-family:var(--font-display);font-size:1.08rem;font-weight:800;color:#fff;margin-top:3px">
+                  ${c.delta >= 0 ? `+${c.delta}` : c.delta}đ
+                </div>
+                <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--text-muted)">
+                  Gốc ${c.value} • ${c.riskMode === 'RISK' ? '×1.5' : '×1'}
+                </div>
+              </div>`;
+            }
+            const isSel = selectedCellId === c.cellId;
+            return `<div class="relic-chest ${isSel ? 'selected' : ''}" onclick="selectCell(${c.cellId})">
+              <div style="font-size:1.65rem;line-height:1">${isSel ? '🎯' : '🧰'}</div>
+              <div style="font-family:var(--font-mono);font-size:0.76rem;color:var(--brand-bright);margin-top:4px;font-weight:800">
+                RƯƠNG #${String(c.cellId + 1).padStart(2, '0')}
+              </div>
+            </div>`;
+          })
+          .join('');
+
+        const alreadyOpenedThisRound = Boolean(th.openActions[gd.currentRound]);
+        const btnOpen = document.getElementById('btn-confirm-open');
+        btnOpen.disabled = gd.subPhase !== 'OPEN' || alreadyOpenedThisRound || openedCount >= 4;
+        btnOpen.textContent = alreadyOpenedThisRound
+          ? '✓ ĐÃ MỞ RƯƠNG TRONG VÒNG NÀY'
+          : '🗝️ XÁC NHẬN MỞ RƯƠNG ĐÃ CHỌN';
+      }
+
+      // LED View
+      document.getElementById('led-round-badge').textContent = `VÒNG ${gd.currentRound} / ${gd.totalRounds} • ${gd.subPhase}`;
+      document.getElementById('led-opened').textContent = `${gd.openedThisRoundCount || 0} / ${roomSnap.counts.totalPlayers}`;
+      document.getElementById('led-timer-ring').innerHTML = UDIKA.renderTimerRing(remSec, maxPhaseSec);
+
+      document.getElementById('led-board-tbody').innerHTML =
+        (roomSnap.leaderboard || [])
+          .slice(0, 12)
+          .map(
+            (b) => `<tr>
+              <td>${UDIKA.rankBadgeHtml(b.rank)}</td>
+              <td style="font-family:var(--font-mono);color:var(--brand-bright)">${UDIKA.escapeHtml(b.code)}</td>
+              <td><strong>${UDIKA.escapeHtml(b.name)}</strong></td>
+              <td><span class="badge badge-gold">${UDIKA.escapeHtml(b.badge)}</span></td>
+            </tr>`
+          )
+          .join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">Chưa có nhà thám hiểm nào</td></tr>';
+
+      document.getElementById('tech-audit').innerHTML = (roomSnap.auditLog || [])
+        .map((a) => `<div style="padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.06)">[${UDIKA.escapeHtml(a.timestamp)}] <strong>${UDIKA.escapeHtml(a.actor)}</strong> • <code>${UDIKA.escapeHtml(a.action)}</code>: ${UDIKA.escapeHtml(a.details)}</div>`)
+        .join('');
+    }
+
+    setRole(role);
+    connectRoomStream();
+  </script>
+</body>
+</html>

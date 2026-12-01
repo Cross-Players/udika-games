@@ -1,0 +1,28 @@
+{
+ "led_ctl_open": [
+  59.8,
+  59.5,
+  60
+ ],
+ "led_ctl_closed": [
+  60.1,
+  59.9,
+  57.5
+ ],
+ "standalone": [
+  59.5,
+  58.7,
+  60.1
+ ],
+ "ai_loops_control_page": {
+  "iframes": 0,
+  "videos": 0,
+  "mediapipeScripts": 0,
+  "getUserMediaCalled": false
+ },
+ "standalone_state": [
+  "playing:undefined",
+  "playing:undefined",
+  "playing:undefined"
+ ]
+}

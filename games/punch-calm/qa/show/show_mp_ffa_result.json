@@ -1,0 +1,134 @@
+[
+ {
+  "id": "ffa-1",
+  "name": "LED: phòng chờ có QR + mã phòng + đủ người đã sẵn sàng",
+  "result": "PASS",
+  "evidence": {
+   "code": "985522"
+  }
+ },
+ {
+  "id": "ffa-2",
+  "name": "Tắt tiếng máy người chơi từ bàn điều khiển (dùng loa sân khấu)",
+  "result": "PASS",
+  "evidence": {
+   "muted": [
+    true,
+    true,
+    true,
+    true
+   ]
+  }
+ },
+ {
+  "id": "ffa-3",
+  "name": "START từ bàn điều khiển → mọi máy vào trận",
+  "result": "PASS",
+  "evidence": {
+   "states": [
+    "playing",
+    "playing",
+    "playing",
+    "playing"
+   ]
+  }
+ },
+ {
+  "id": "ffa-4",
+  "name": "PAUSE dừng mọi máy, không cộng điểm khi dừng; RESUME chơi tiếp",
+  "result": "PASS",
+  "evidence": {
+   "paused": [
+    "paused",
+    "paused",
+    "paused",
+    "paused"
+   ],
+   "điểm_đứng_yên": true,
+   "resumed": [
+    "playing",
+    "playing",
+    "playing",
+    "playing"
+   ]
+  }
+ },
+ {
+  "id": "ffa-5",
+  "name": "KẾT THÚC 2 bước: lần 1 trận vẫn chạy; lần 2 kết thúc; điểm máy chủ = điểm cuối trên từng máy",
+  "result": "PASS",
+  "evidence": {
+   "sau_lần_1": [
+    "playing",
+    "playing",
+    "playing"
+   ],
+   "trên_máy": {
+    "Lan Anh": 1040,
+    "Minh Quân": 895,
+    "Thu Hà": 600
+   },
+   "máy_chủ": [
+    [
+     "Lan Anh",
+     1040,
+     1,
+     "ok"
+    ],
+    [
+     "Minh Quân",
+     895,
+     2,
+     "ok"
+    ],
+    [
+     "Thu Hà",
+     600,
+     3,
+     "ok"
+    ],
+    [
+     "Đức Huy",
+     120,
+     4,
+     "ok"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "ffa-6",
+  "name": "Người chơi rớt giữa trận (đóng máy): vẫn có trong kết quả với điểm đã gửi, trận các máy khác không bị ảnh hưởng",
+  "result": "PASS",
+  "evidence": {
+   "rớt": {
+    "name": "Đức Huy",
+    "score": 120,
+    "rank": 4,
+    "team": null,
+    "status": "ok"
+   },
+   "điểm_lúc_rớt": 120
+  }
+ },
+ {
+  "id": "ffa-7",
+  "name": "Vinh danh: bị chặn trước khi trọng tài xác nhận; sau xác nhận hiện đúng (đồng) vô địch",
+  "result": "PASS",
+  "evidence": {
+   "vô_địch": [
+    "Lan Anh"
+   ],
+   "led": "VINH DANH\n🏆 VÔ ĐỊCH\nLan Anh\n1.040 điểm\n2\nMinh Quân\n895\n3\nThu Hà\n600"
+  }
+ },
+ {
+  "id": "ffa-8",
+  "name": "Không gọi ra Internet, không lỗi JavaScript",
+  "result": "PASS",
+  "evidence": {
+   "ext": [],
+   "errs": {}
+  }
+ }
+]

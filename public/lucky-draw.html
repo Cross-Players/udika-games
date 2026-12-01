@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="luxury-gold">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UDIKA LUCKY DRAW – Phần Mềm Quay Thưởng Công Bằng CSPRNG</title>
+  <link rel="stylesheet" href="/shared.css" />
+  <style>
+    .admin-nav {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+      background: var(--bg-inset);
+      padding: 6px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--border-subtle);
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid transparent;
+      padding: 9px 15px;
+      border-radius: var(--r-sm);
+      font-family: var(--font-sans);
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all var(--dur-micro) var(--ease-out);
+    }
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--brand-bright), var(--brand));
+      color: #05070e;
+      box-shadow: 0 3px 12px var(--brand-glow);
+    }
+
+    /* LED Broadcast Stage Container */
+    .stage-box {
+      min-height: 76vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      padding: clamp(24px, 3.5vw, 44px);
+      border-radius: var(--r-xl);
+      background:
+        radial-gradient(ellipse 75% 55% at 50% 22%, var(--brand-glow), transparent 72%),
+        radial-gradient(circle at 50% 100%, rgba(255, 255, 255, 0.04), transparent 50%),
+        linear-gradient(180deg, rgba(12, 14, 26, 0.94) 0%, var(--bg-void) 100%);
+      border: 2px solid var(--border-accent);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      position: relative;
+      overflow: hidden;
+    }
+    #stage-bg-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .stage-content-layer {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .led-fullscreen .topbar,
+    .led-fullscreen #udika-a11y-bar {
+      display: none !important;
+    }
+    .led-fullscreen .container {
+      max-width: 100vw;
+      padding: 0;
+    }
+    .led-fullscreen .stage-box {
+      min-height: 100vh;
+      border-radius: 0;
+      border: none;
+      cursor: none;
+    }
+
+    /* 3D Cylindrical Metallic Slot Machine Bezel (Customer Reference Upgraded) */
+    .reel-chassis {
+      position: relative;
+      display: inline-flex;
+      gap: 12px;
+      padding: 24px 30px;
+      border-radius: 30px;
+      background: linear-gradient(
+        180deg,
+        #78350f 0%,
+        #fde68a 18%,
+        #f59e0b 38%,
+        #b45309 62%,
+        #451a03 86%,
+        #fbbf24 100%
+      );
+      box-shadow:
+        0 26px 60px rgba(0, 0, 0, 0.85),
+        0 0 40px var(--brand-glow),
+        inset 0 3px 6px rgba(255, 255, 255, 0.85),
+        inset 0 -4px 8px rgba(0, 0, 0, 0.65);
+      margin: 20px 0;
+      flex-wrap: wrap;
+      justify-content: center;
+      perspective: 900px;
+    }
+    .reel-window {
+      position: relative;
+      width: clamp(70px, 9.2vw, 122px);
+      height: clamp(102px, 14vw, 172px);
+      border-radius: 16px;
+      background: linear-gradient(
+        180deg,
+        #1c0a00 0%,
+        #d97706 10%,
+        #fef9c3 28%,
+        #ffffff 50%,
+        #fef08a 72%,
+        #b45309 90%,
+        #1c0a00 100%
+      );
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        inset 0 18px 22px rgba(0, 0, 0, 0.62),
+        inset 0 -18px 22px rgba(0, 0, 0, 0.62),
+        0 2px 0 rgba(255, 255, 255, 0.5);
+      overflow: hidden;
+      transition: transform 220ms var(--ease-spring), box-shadow 220ms var(--ease-out);
+    }
+    .reel-window::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, transparent 42%, rgba(255, 255, 255, 0.45) 49%, transparent 56%);
+      pointer-events: none;
+    }
+    .reel-window.locked {
+      transform: scale(1.03);
+      box-shadow:
+        inset 0 12px 16px rgba(0, 0, 0, 0.45),
+        inset 0 -12px 16px rgba(0, 0, 0, 0.45),
+        0 0 0 3px #10b981,
+        0 0 22px rgba(16, 185, 129, 0.65);
+    }
+    .reel-digit {
+      font-family: var(--font-display);
+      font-size: clamp(3rem, 6.4vw, 5.4rem);
+      font-weight: 800;
+      color: #0f172a;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.9);
+      line-height: 1;
+    }
+    .reel-window.spinning .reel-digit {
+      filter: blur(1.2px);
+      transform: scaleY(1.14);
+    }
+
+    /* Spotlight Winner Plaque */
+    .winner-plaque {
+      min-width: min(820px, 92vw);
+      padding: 28px 36px;
+      border-radius: 24px;
+      background: linear-gradient(145deg, rgba(20, 28, 48, 0.96), rgba(8, 12, 24, 0.98));
+      border: 2px solid var(--brand-bright);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.75), 0 0 40px var(--brand-glow), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      margin: 14px 0;
+    }
+
+    .winner-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+      gap: 14px;
+      width: 100%;
+      max-width: 1160px;
+      margin-top: 16px;
+    }
+    .winner-card {
+      background: linear-gradient(155deg, rgba(24, 34, 58, 0.95), rgba(10, 15, 28, 0.98));
+      border: 1.5px solid var(--border-accent);
+      border-top: 3px solid var(--brand-bright);
+      border-radius: 16px;
+      padding: 16px;
+      text-align: center;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Lotto 3D Glossy Sphere */
+    .lotto-dome {
+      display: flex;
+      gap: 16px;
+      padding: 28px 34px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.55));
+      border: 2px solid var(--border-accent);
+      box-shadow: inset 0 10px 30px rgba(255, 255, 255, 0.14), 0 20px 45px rgba(0, 0, 0, 0.65);
+      flex-wrap: wrap;
+      justify-content: center;
+      margin: 20px 0;
+    }
+    .lotto-ball {
+      width: 92px;
+      height: 92px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #ffffff 0%, #fef08a 22%, #f59e0b 65%, #78350f 100%);
+      color: #090d16;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.6), inset 0 -4px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    .rehearsal-banner {
+      background: repeating-linear-gradient(45deg, #b45309, #b45309 14px, #78350f 14px, #78350f 28px);
+      color: #fff;
+      text-align: center;
+      padding: 7px 14px;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 0.8rem;
+      letter-spacing: 0.06em;
+    }
+  </style>
+</head>
+<body>
+  <div id="rehearsal-bar" class="rehearsal-banner" style="display:none">
+    ⚠️ CHẾ ĐỘ TỔNG DUYỆT (REHEARSAL MODE) – KẾT QUẢ THỬ TÁCH BIỆT, KHÔNG TRỪ SUẤT GIẢI CHÍNH THỨC
+  </div>
+
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <a href="/" class="brand-logo">
+        <span class="brand-badge">UDIKA</span>
+        <span id="top-project-name">LUCKY DRAW</span>
+      </a>
+      <span class="badge badge-gold" id="top-lock-badge">READY</span>
+    </div>
+
+    <div class="role-switcher" role="tablist" aria-label="Chuyển đổi màn hình vận hành">
+      <button class="role-btn active" data-role="admin" onclick="switchRole('admin')">⚙️ Quản Trị (6 Menu)</button>
+      <button class="role-btn" data-role="mc" onclick="switchRole('mc')">🎤 Bàn Điều Khiển MC</button>
+      <button class="role-btn" data-role="led" onclick="switchRole('led')">📺 Màn Hình LED</button>
+    </div>
+
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="btn btn-outline" style="padding:7px 12px;font-size:0.8rem" onclick="toggleFullscreenLed()">⛶ Toàn Màn Hình LED</button>
+      <a href="/api/lucky-draw/export.csv" class="btn btn-emerald" style="padding:7px 12px;font-size:0.8rem">📥 Xuất Biên Bản CSV</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ================================================================== -->
+    <!-- ROLE 1: ADMIN (6 MENUS)                                            -->
+    <!-- ================================================================== -->
+    <section id="view-admin">
+      <nav class="admin-nav" aria-label="Menu quản trị quay thưởng">
+        <button class="tab-btn active" data-tab="overview" onclick="switchAdminTab('overview')">1. Tổng Quan & Health Check</button>
+        <button class="tab-btn" data-tab="program" onclick="switchAdminTab('program')">2. Chương Trình & Khóa Snapshot</button>
+        <button class="tab-btn" data-tab="participants" onclick="switchAdminTab('participants')">3. Danh Sách Tham Gia</button>
+        <button class="tab-btn" data-tab="prizes" onclick="switchAdminTab('prizes')">4. Cơ Cấu Giải Thưởng</button>
+        <button class="tab-btn" data-tab="brand" onclick="switchAdminTab('brand')">5. Thiết Kế Trình Chiếu (Brand Studio)</button>
+        <button class="tab-btn" data-tab="reports" onclick="switchAdminTab('reports')">6. Lịch Sử, Trao Giải & Đối Soát</button>
+      </nav>
+
+      <!-- TAB 1: OVERVIEW -->
+      <div class="admin-tab" id="tab-overview">
+        <div class="grid-4" style="margin-bottom:20px">
+          <div class="stat-box">
+            <div class="stat-label">TỔNG DANH SÁCH</div>
+            <div class="stat-value" id="st-total">0</div>
+          </div>
+          <div class="stat-box" style="border-left-color:var(--emerald)">
+            <div class="stat-label">CÒN ĐỦ ĐIỀU KIỆN</div>
+            <div class="stat-value" style="color:var(--emerald-bright)" id="st-eligible">0</div>
+          </div>
+          <div class="stat-box" style="border-left-color:#f43f5e">
+            <div class="stat-label">ĐÃ TRÚNG GIẢI</div>
+            <div class="stat-value" style="color:#fda4af" id="st-won">0</div>
+          </div>
+          <div class="stat-box" style="border-left-color:var(--cyan)">
+            <div class="stat-label">SUẤT GIẢI CÒN LẠI</div>
+            <div class="stat-value" style="color:var(--cyan-bright)" id="st-slots">0</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-bottom:12px;color:var(--brand-bright)">🚀 Quy Trình 4 Bước Vận Hành Chuẩn Sự Kiện</h3>
+            <ol style="padding-left:20px;color:var(--text-secondary);display:flex;flex-direction:column;gap:8px;margin-bottom:20px;font-size:0.92rem">
+              <li><strong>Tải danh sách:</strong> Nhập từ Excel/CSV/Word, tự động bảo toàn số <code>0</code> đầu và chặn trùng mã.</li>
+              <li><strong>Tạo giải thưởng:</strong> Cấu hình số suất, số người/lượt, 6 kiểu hiệu ứng sân khấu và thời lượng riêng.</li>
+              <li><strong>Chọn Brand Studio:</strong> 6 bộ giao diện (Luxury Gold, Fortune Red, Future Tech, Emerald...).</li>
+              <li><strong>Khóa & Bắt đầu quay:</strong> Niêm phong mã băm SHA-256, quay CSPRNG và tự động loại người đã trúng.</li>
+            </ol>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button class="btn btn-gold" onclick="switchRole('mc')">🎤 Mở Bàn Điều Khiển MC</button>
+              <button class="btn btn-outline" onclick="lockProjectNow()">🔒 Khóa Dữ Liệu Chính Thức</button>
+              <button class="btn btn-outline" onclick="toggleRehearsalMode()" id="btn-rehearsal-toggle">🧪 Bật/Tắt Tổng Duyệt</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:12px;color:var(--brand-bright)">🩺 Event Health Check & Toàn Vẹn Dữ Liệu</h3>
+            <div id="health-checklist" style="display:flex;flex-direction:column;gap:10px;font-size:0.9rem"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: PROGRAM -->
+      <div class="admin-tab" id="tab-program" style="display:none">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-bottom:14px">📋 Thông Tin Chương Trình Sự Kiện</h3>
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <div>
+                <label for="cfg-code">Mã Chương Trình</label>
+                <input type="text" id="cfg-code" />
+              </div>
+              <div>
+                <label for="cfg-name">Tên Chương Trình</label>
+                <input type="text" id="cfg-name" />
+              </div>
+              <div>
+                <label for="cfg-client">Khách Hàng / Đơn Vị Tổ Chức</label>
+                <input type="text" id="cfg-client" />
+              </div>
+              <div>
+                <label for="cfg-location">Địa Điểm & Ngày Tổ Chức</label>
+                <input type="text" id="cfg-location" />
+              </div>
+              <div>
+                <label for="cfg-slogan">Slogan Hiển Thị LED</label>
+                <input type="text" id="cfg-slogan" />
+              </div>
+              <button class="btn btn-gold" onclick="saveProgramConfig()">💾 Lưu Thông Tin Chương Trình</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:14px">🔐 Khóa Snapshot & Hồ Sơ Kiểm Chứng</h3>
+            <p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:14px">
+              Nguyên tắc bất biến: Mọi vai trò (kể cả Admin) đều không thể cài trước người thắng hoặc chỉnh trọng số. Khi khóa trước giờ G, hệ thống sinh chữ ký băm SHA-256 cho toàn bộ danh sách và cơ cấu giải.
+            </p>
+            <div class="stat-box" style="margin-bottom:16px">
+              <div class="stat-label">THUẬT TOÁN NGẪU NHIÊN</div>
+              <div style="font-family:var(--font-mono);font-weight:800;color:var(--cyan-bright);margin-top:4px" id="cfg-algo">
+                UDIKA-CSPRNG-FY-v1.0 (OS crypto.randomInt)
+              </div>
+              <div class="stat-label" style="margin-top:12px">SNAPSHOT SHA-256</div>
+              <div style="font-family:var(--font-mono);word-break:break-all;color:var(--brand-bright);font-size:0.83rem;margin-top:4px" id="cfg-hash">
+                Chưa khóa
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button class="btn btn-gold" onclick="lockProjectNow()">🔒 Khóa Danh Sách & Cơ Cấu Giải</button>
+              <button class="btn btn-red" onclick="resetProjectDemo()">♻️ Khôi Phục Dự Án Mẫu Mới</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: PARTICIPANTS -->
+      <div class="admin-tab" id="tab-participants" style="display:none">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-bottom:10px">📥 Nhập Danh Sách (Excel / CSV / Word / Dán Trực Tiếp)</h3>
+            <p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:12px">
+              Mỗi dòng theo mẫu: <code>Mã dự thưởng, Họ tên, Phòng ban, Ghi chú/Số bàn</code>. Tự động chuẩn hóa Unicode NFC, giữ số 0 đầu và từ chối mã lỗi khoa học (`1.23E+15`).
+            </p>
+            <div style="margin-bottom:10px">
+              <label for="file-csv">Tải File (.csv, .txt, .tsv)</label>
+              <input id="file-csv" type="file" accept=".csv,.txt,.tsv" onchange="loadCsvFile(event)" />
+            </div>
+            <textarea id="import-raw" rows="8" placeholder="00101,Nguyễn Văn An,Khối Công Nghệ,Bàn 01&#10;00102,Trần Thị Bình,Khối Kinh Doanh,Bàn 01"></textarea>
+            <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
+              <button class="btn btn-gold" onclick="submitImport('replace')">🔄 Thay Thế Danh Sách</button>
+              <button class="btn btn-outline" onclick="submitImport('append')">➕ Thêm Vào Danh Sách Hiện Tại</button>
+            </div>
+            <div id="import-report" style="margin-top:12px;font-size:0.86rem;color:var(--emerald-bright)"></div>
+          </div>
+
+          <div class="card" style="max-height:540px;overflow-y:auto">
+            <h3 style="margin-bottom:10px">👥 Danh Sách Tham Gia (<span id="part-count">0</span> người)</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Mã Số</th>
+                  <th>Họ và Tên</th>
+                  <th>Đơn Vị</th>
+                  <th>Trạng Thái</th>
+                </tr>
+              </thead>
+              <tbody id="participants-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: PRIZES -->
+      <div class="admin-tab" id="tab-prizes" style="display:none">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-bottom:12px">🏆 Thêm / Cập Nhật Giải Thưởng</h3>
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <input type="hidden" id="prz-id" />
+              <div>
+                <label for="prz-name">Tên Giải Thưởng</label>
+                <input type="text" id="prz-name" placeholder="VD: Giải Đặc Biệt" />
+              </div>
+              <div>
+                <label for="prz-gift">Tên Phần Quà</label>
+                <input type="text" id="prz-gift" placeholder="VD: Xe Máy Điện & 80.000.000đ" />
+              </div>
+              <div class="grid-3">
+                <div>
+                  <label for="prz-slots">Tổng Số Suất</label>
+                  <input type="number" id="prz-slots" value="1" min="1" />
+                </div>
+                <div>
+                  <label for="prz-perturn">Số Người / Lượt</label>
+                  <input type="number" id="prz-perturn" value="1" min="1" />
+                </div>
+                <div>
+                  <label for="prz-duration">Thời Gian Quay (3-60s)</label>
+                  <input type="number" id="prz-duration" value="8" min="3" max="60" />
+                </div>
+              </div>
+              <div>
+                <label for="prz-style">Kiểu Hiệu Ứng Quay (6 Hình Thức Trình Chiếu)</label>
+                <select id="prz-style">
+                  <option value="DIGIT_REEL">1. Cuộn Mã Số Ánh Kim 3D (Slot Reel - P0)</option>
+                  <option value="NAME_REEL">2. Cuộn Họ Tên & Đơn Vị (Name Reel - P0)</option>
+                  <option value="BATCH_GRID">3. Quay Hàng Loạt Lưới (Batch Grid - P0)</option>
+                  <option value="WHEEL">4. Vòng Tròn May Mắn Sân Khấu (Wheel - P1)</option>
+                  <option value="LOTTO_CAGE">5. Lồng Cầu Khí Nén 2D (Lotto Cage - P1)</option>
+                  <option value="GIFT_BOX">6. Hộp Quà Ánh Sáng Bí Ẩn (Gift Box - P1)</option>
+                </select>
+              </div>
+              <button class="btn btn-gold" onclick="savePrizeForm()">💾 Lưu Cấu Hình Giải</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:12px">📋 Cơ Cấu Giải Đã Thiết Lập</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Tên Giải & Quà</th>
+                  <th>Đã Quay / Tổng</th>
+                  <th>Người/Lượt</th>
+                  <th>Kiểu Quay</th>
+                  <th>Thao Tác</th>
+                </tr>
+              </thead>
+              <tbody id="prizes-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: BRAND STUDIO -->
+      <div class="admin-tab" id="tab-brand" style="display:none">
+        <div class="card">
+          <h3 style="margin-bottom:16px">🎨 Brand Studio – 6 Chủ Đề Sân Khấu & Bố Cục Màn Hình LED</h3>
+          <div class="grid-3" style="margin-bottom:20px">
+            <div>
+              <label for="brand-theme">Bộ Nhận Diện Chủ Đề (6 Themes)</label>
+              <select id="brand-theme" onchange="applyThemeChange()">
+                <option value="luxury-gold">1. Luxury Gold (Vàng Ánh Kim Hoàng Gia)</option>
+                <option value="fortune-red">2. Fortune Red (Đỏ Tài Lộc Year End Party)</option>
+                <option value="future-tech">3. Future Technology (Xanh Cyber Công Nghệ)</option>
+                <option value="emerald-premium">4. Emerald Premium (Ngọc Lục Bảo Tinh Tế)</option>
+                <option value="corporate-minimal">5. Corporate Minimal (Hội Nghị Doanh Nghiệp)</option>
+                <option value="festival-neon">6. Festival Neon (Đại Nhạc Hội Sôi Động)</option>
+              </select>
+            </div>
+            <div>
+              <label for="brand-format">Nội Dung Hiển Thị Người Trúng</label>
+              <select id="brand-format" onchange="applyThemeChange()">
+                <option value="CODE_NAME_DEPT">Mã Số + Họ Tên + Đơn Vị</option>
+                <option value="CODE_NAME">Mã Số + Họ Tên</option>
+                <option value="CODE_ONLY">Chỉ Mã Số Dự Thưởng</option>
+                <option value="NAME_ONLY">Chỉ Họ Tên</option>
+              </select>
+            </div>
+            <div>
+              <label for="brand-aspect">Tỷ Lệ Khung Hình LED</label>
+              <select id="brand-aspect" onchange="applyThemeChange()">
+                <option value="16:9">16:9 Chuẩn Full HD / 4K</option>
+                <option value="21:9">21:9 LED Ultrawide Sân Khấu</option>
+                <option value="32:9">32:9 LED Super Ultrawide</option>
+                <option value="16:10">16:10 Màn Chiếu Hội Trường</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-gold" onclick="switchRole('led')">📺 Mở Màn Hình LED Sân Khấu</button>
+        </div>
+      </div>
+
+      <!-- TAB 6: REPORTS & RECONCILIATION -->
+      <div class="admin-tab" id="tab-reports" style="display:none">
+        <div class="card" style="margin-bottom:20px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+            <h3>⚖️ Đối Soát Bắt Buộc & Quản Lý Trao Giải</h3>
+            <div style="display:flex;gap:10px;align-items:center">
+              <span class="badge badge-green" id="reconcile-badge">Đối soát: ĐẠT 100%</span>
+              <a href="/api/lucky-draw/export.csv" class="btn btn-emerald" style="padding:7px 14px;font-size:0.82rem">📥 Tải File Excel/CSV Đối Soát</a>
+            </div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Mã Lượt</th>
+                <th>Giải Thưởng</th>
+                <th>Mã Số</th>
+                <th>Họ Tên & Đơn Vị</th>
+                <th>Trạng Thái Nhận Giải</th>
+                <th>Quay Thay Thế (Vắng Mặt)</th>
+              </tr>
+            </thead>
+            <tbody id="winners-report-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom:10px">📜 Nhật Ký Kiểm Chứng Độc Lập (Audit Log)</h3>
+          <div id="audit-log-box" style="max-height:240px;overflow-y:auto;font-family:var(--font-mono);font-size:0.8rem;color:var(--text-secondary)"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- ROLE 2 & 3: MC CONTROL DECK + LED STAGE DISPLAY                    -->
+    <!-- ================================================================== -->
+    <section id="view-stage" style="display:none">
+      <div id="mc-control-bar" class="card" style="margin-bottom:18px;border-color:var(--brand)">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px">
+          <div>
+            <div style="font-family:var(--font-mono);font-size:0.74rem;color:var(--text-muted);font-weight:700">
+              🎤 BÀN ĐIỀU KHIỂN MC • TÁCH BIỆT KẾT QUẢ BÍ MẬT TRƯỚC KHI DỪNG QUAY
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap">
+              <select id="mc-prize-select" aria-label="Chọn giải thưởng đang quay" style="width:auto;min-width:270px;font-weight:800" onchange="selectCurrentPrize(this.value)"></select>
+              <span class="badge badge-gold" id="mc-eligible-info">Còn 0 người đủ điều kiện</span>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-gold" id="btn-start-draw" style="font-size:1.02rem;padding:12px 24px" onclick="triggerFairDraw()">
+              🎰 QUAY THƯỞNG (PHÍM SPACE)
+            </button>
+            <button class="btn btn-outline" onclick="controlAnim('PAUSE')">⏸️ Tạm Dừng</button>
+            <button class="btn btn-outline" onclick="controlAnim('RESUME')">▶️ Tiếp Tục</button>
+            <button class="btn btn-emerald" onclick="controlAnim('REVEAL_NOW')">✨ Công Bố Ngay</button>
+            <button class="btn btn-outline" onclick="controlAnim('STATIC_REVEAL')">🛡️ Công Bố Tĩnh</button>
+            <button class="btn btn-outline" onclick="controlAnim('REPLAY')">🔄 Phát Lại</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LED STAGE PRESENTATION -->
+      <div class="stage-box" id="led-stage-box">
+        <canvas id="stage-bg-canvas"></canvas>
+
+        <div class="stage-content-layer">
+          <div style="font-family:var(--font-mono);font-size:0.86rem;letter-spacing:0.22em;color:var(--brand-bright);font-weight:800" id="led-slogan">
+            FAIR CHANCE – REAL WINNERS
+          </div>
+          <h1 style="font-size:clamp(1.9rem, 4vw, 3.4rem);font-weight:800;margin:8px 0 12px;text-shadow:0 4px 24px rgba(0,0,0,0.7)" id="led-program-title">
+            GALA YEAR END PARTY 2026
+          </h1>
+          <div>
+            <span class="badge badge-gold" style="font-size:0.96rem;padding:8px 22px;box-shadow:0 4px 20px var(--brand-glow)" id="led-prize-banner">
+              Giải Đặc Biệt • Xe Máy Điện Cao Cấp & 80.000.000đ
+            </span>
+          </div>
+        </div>
+
+        <!-- Dynamic Visual Effect Area (6 Styles) -->
+        <div id="led-effect-stage" class="stage-content-layer" style="min-height:330px;justify-content:center;margin:16px 0"></div>
+
+        <div id="led-footer-meta" class="stage-content-layer" style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text-muted)">
+          UDIKA FAIR DRAW ENGINE (OS CSPRNG) • MỖI NGƯỜI ĐỦ ĐIỀU KIỆN CHỈ TRÚNG TỐI ĐA 01 LẦN
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/shared.js"></script>
+  <script>
+    let appState = null;
+    let currentRole = new URLSearchParams(window.location.search).get('role') || 'admin';
+    let animFrameId = null;
+    let lastRevealedRoundId = null;
+
+    // Subtle ambient stage bokeh particles (Texture tier - motion-art-direction)
+    function initStageBokeh() {
+      const canvas = document.getElementById('stage-bg-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const orbs = Array.from({ length: 24 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: 1.5 + Math.random() * 3.5,
+        vy: -0.00025 - Math.random() * 0.00045,
+        alpha: 0.12 + Math.random() * 0.28
+      }));
+      const drawBg = () => {
+        if (!UDIKA.reducedMotion && document.getElementById('view-stage').style.display !== 'none') {
+          if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) {
+            canvas.width = canvas.clientWidth || 800;
+            canvas.height = canvas.clientHeight || 500;
+          }
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          for (const o of orbs) {
+            o.y += o.vy;
+            if (o.y < -0.05) { o.y = 1.05; o.x = Math.random(); }
+            ctx.beginPath();
+            ctx.arc(o.x * canvas.width, o.y * canvas.height, o.r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(253, 224, 71, ${o.alpha})`;
+            ctx.fill();
+          }
+        }
+        requestAnimationFrame(drawBg);
+      };
+      requestAnimationFrame(drawBg);
+    }
+
+    function switchRole(role) {
+      currentRole = role;
+      document.querySelectorAll('.role-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.role === role);
+      });
+      const adminSec = document.getElementById('view-admin');
+      const stageSec = document.getElementById('view-stage');
+      const mcBar = document.getElementById('mc-control-bar');
+
+      if (role === 'admin') {
+        adminSec.style.display = 'block';
+        stageSec.style.display = 'none';
+        document.body.classList.remove('led-fullscreen');
+      } else if (role === 'mc') {
+        adminSec.style.display = 'none';
+        stageSec.style.display = 'block';
+        mcBar.style.display = 'block';
+        document.body.classList.remove('led-fullscreen');
+      } else if (role === 'led') {
+        adminSec.style.display = 'none';
+        stageSec.style.display = 'block';
+        mcBar.style.display = 'none';
+      }
+      if (appState) renderAll();
+    }
+
+    function toggleFullscreenLed() {
+      switchRole('led');
+      document.body.classList.toggle('led-fullscreen');
+      if (document.documentElement.requestFullscreen && document.body.classList.contains('led-fullscreen')) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    }
+
+    function switchAdminTab(tabId) {
+      document.querySelectorAll('.tab-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tab === tabId);
+      });
+      document.querySelectorAll('.admin-tab').forEach((el) => {
+        el.style.display = el.id === `tab-${tabId}` ? 'block' : 'none';
+      });
+    }
+
+    function connectStream() {
+      const es = new EventSource('/api/lucky-draw/stream');
+      es.addEventListener('state', (e) => {
+        appState = JSON.parse(e.data);
+        renderAll();
+      });
+      es.onerror = () => setTimeout(connectStream, 3000);
+    }
+
+    function formatWinnerDisplay(w, fmt) {
+      if (fmt === 'CODE_ONLY') return { primary: w.code, secondary: 'Mã dự thưởng hợp lệ' };
+      if (fmt === 'NAME_ONLY') return { primary: w.name, secondary: w.dept || '' };
+      if (fmt === 'CODE_NAME') return { primary: `${w.code} – ${w.name}`, secondary: '' };
+      return { primary: `${w.code} – ${w.name}`, secondary: [w.dept, w.custom].filter(Boolean).join(' • ') };
+    }
+
+    function renderAll() {
+      if (!appState || !appState.project) return;
+      const prj = appState.project;
+      const sum = appState.summary;
+      const rec = appState.reconcile;
+
+      document.documentElement.setAttribute('data-theme', prj.theme || 'luxury-gold');
+      document.getElementById('rehearsal-bar').style.display = prj.rehearsalMode ? 'block' : 'none';
+      document.getElementById('top-project-name').textContent = `${prj.code} • ${prj.name}`;
+      document.getElementById('top-lock-badge').textContent = prj.rehearsalMode ? 'REHEARSAL' : prj.status;
+
+      document.getElementById('st-total').textContent = sum.totalParticipants;
+      document.getElementById('st-eligible').textContent = sum.eligibleCount;
+      document.getElementById('st-won').textContent = sum.wonCount;
+      document.getElementById('st-slots').textContent = `${sum.remainingPrizeSlots} / ${sum.totalPrizeSlots}`;
+
+      const checks = [
+        { ok: sum.eligibleCount > 0, label: `Tập người chơi đủ điều kiện: ${sum.eligibleCount} người` },
+        { ok: sum.remainingPrizeSlots <= sum.eligibleCount, label: `Cân đối suất giải (${sum.remainingPrizeSlots} suất còn lại <= ${sum.eligibleCount} người)` },
+        { ok: Boolean(prj.lockedSnapshotHash), label: prj.lockedSnapshotHash ? `Đã niêm phong Snapshot SHA-256: ${prj.lockedSnapshotHash.slice(0, 18)}...` : 'Chưa khóa Snapshot (Tự động khóa khi kích hoạt Quay chính thức)' },
+        { ok: rec.passed, label: `Đối soát độc lập: 0 trùng người trúng, khớp ${rec.activeEffectiveWinners} suất hiệu lực` }
+      ];
+      document.getElementById('health-checklist').innerHTML = checks
+        .map(
+          (c) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bg-inset);border-radius:8px">
+            <span class="badge ${c.ok ? 'badge-green' : 'badge-gold'}">${c.ok ? '✓ ĐẠT' : '! LƯU Ý'}</span>
+            <span>${UDIKA.escapeHtml(c.label)}</span>
+          </div>`
+        )
+        .join('');
+
+      if (document.activeElement.tagName !== 'INPUT') {
+        document.getElementById('cfg-code').value = prj.code || '';
+        document.getElementById('cfg-name').value = prj.name || '';
+        document.getElementById('cfg-client').value = prj.client || '';
+        document.getElementById('cfg-location').value = `${prj.location || ''} (${prj.date || ''})`;
+        document.getElementById('cfg-slogan').value = prj.slogan || '';
+      }
+      document.getElementById('cfg-hash').textContent = prj.lockedSnapshotHash || 'Chưa khóa';
+      document.getElementById('brand-theme').value = prj.theme || 'luxury-gold';
+      document.getElementById('brand-format').value = prj.displayFormat || 'CODE_NAME_DEPT';
+      document.getElementById('brand-aspect').value = prj.aspectRatio || '16:9';
+
+      document.getElementById('part-count').textContent = prj.participants.length;
+      document.getElementById('participants-tbody').innerHTML = prj.participants
+        .slice(0, 200)
+        .map(
+          (p) => `<tr>
+            <td style="font-family:var(--font-mono);font-weight:800;color:var(--brand-bright)">${UDIKA.escapeHtml(p.code)}</td>
+            <td><strong>${UDIKA.escapeHtml(p.name)}</strong></td>
+            <td style="color:var(--text-secondary)">${UDIKA.escapeHtml(p.dept)}</td>
+            <td>${
+              p.hasWon
+                ? `<span class="badge badge-gold">Đã trúng (${UDIKA.escapeHtml(p.claimStatus)})</span>`
+                : `<span class="badge badge-green">Đủ điều kiện</span>`
+            }</td>
+          </tr>`
+        )
+        .join('');
+
+      document.getElementById('prizes-tbody').innerHTML = prj.prizes
+        .map(
+          (prz) => `<tr>
+            <td><strong>${UDIKA.escapeHtml(prz.name)}</strong><br/><span style="font-size:0.8rem;color:var(--text-muted)">${UDIKA.escapeHtml(prz.giftName)}</span></td>
+            <td><span class="badge ${prz.drawnCount >= prz.totalSlots ? 'badge-red' : 'badge-green'}">${prz.drawnCount} / ${prz.totalSlots}</span></td>
+            <td class="tabular">${prz.perTurn} người • ${prz.durationSec}s</td>
+            <td><code>${UDIKA.escapeHtml(prz.drawStyle)}</code></td>
+            <td>
+              <button class="btn btn-outline" style="padding:5px 11px;font-size:0.78rem" onclick='editPrize(${JSON.stringify(prz)})'>Sửa</button>
+            </td>
+          </tr>`
+        )
+        .join('');
+
+      const mcSel = document.getElementById('mc-prize-select');
+      mcSel.innerHTML = prj.prizes
+        .map(
+          (prz) =>
+            `<option value="${prz.id}" ${prz.id === prj.currentPrizeId ? 'selected' : ''}>
+              ${UDIKA.escapeHtml(prz.name)} (Còn ${prz.totalSlots - prz.drawnCount}/${prz.totalSlots} suất • ${prz.drawStyle})
+            </option>`
+        )
+        .join('');
+      document.getElementById('mc-eligible-info').textContent = `Còn ${sum.eligibleCount} người đủ điều kiện`;
+
+      const reportRows = [];
+      for (const r of prj.drawRounds) {
+        for (const w of r.winners) {
+          reportRows.push(`<tr>
+            <td style="font-family:var(--font-mono);font-size:0.76rem">${UDIKA.escapeHtml(r.roundId)}</td>
+            <td>${UDIKA.escapeHtml(r.prizeName)}</td>
+            <td style="font-family:var(--font-mono);font-weight:800;color:var(--brand-bright)">${UDIKA.escapeHtml(w.code)}</td>
+            <td><strong>${UDIKA.escapeHtml(w.name)}</strong><br/><span style="font-size:0.78rem;color:var(--text-muted)">${UDIKA.escapeHtml(w.dept)}</span></td>
+            <td>
+              <select style="width:auto;padding:5px 8px;font-size:0.8rem" onchange="updateClaim('${r.roundId}','${w.participantId}',this.value)">
+                <option value="PENDING" ${w.claimStatus === 'PENDING' ? 'selected' : ''}>Chờ nhận</option>
+                <option value="CLAIMED" ${w.claimStatus === 'CLAIMED' ? 'selected' : ''}>Đã trao giải</option>
+                <option value="ABSENT_REPLACED" ${w.claimStatus === 'ABSENT_REPLACED' ? 'selected' : ''}>Vắng mặt (Đã thay thế)</option>
+              </select>
+            </td>
+            <td>
+              ${
+                w.claimStatus !== 'ABSENT_REPLACED'
+                  ? `<button class="btn btn-outline" style="padding:5px 10px;font-size:0.76rem" onclick="promptReplacement('${r.roundId}','${w.participantId}','${UDIKA.escapeHtml(w.name)}')">🔄 Quay Thay Thế</button>`
+                  : `<span style="font-size:0.78rem;color:var(--crimson-bright)">Đã thay thế (${UDIKA.escapeHtml(w.replacedReason || 'Vắng mặt')})</span>`
+              }
+            </td>
+          </tr>`);
+        }
+      }
+      document.getElementById('winners-report-tbody').innerHTML =
+        reportRows.join('') || '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">Chưa có lượt quay chính thức nào</td></tr>';
+
+      document.getElementById('audit-log-box').innerHTML = prj.auditLog
+        .map(
+          (a) =>
+            `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06)">
+              <span style="color:var(--brand-bright)">[${UDIKA.escapeHtml(a.timestamp)}]</span>
+              <strong>${UDIKA.escapeHtml(a.actor)}</strong> • <code>${UDIKA.escapeHtml(a.action)}</code>:
+              ${UDIKA.escapeHtml(a.details)}
+            </div>`
+        )
+        .join('');
+
+      renderLedStage();
+    }
+
+    function renderLedStage() {
+      const prj = appState.project;
+      document.getElementById('led-slogan').textContent = prj.slogan || 'FAIR CHANCE – REAL WINNERS';
+      document.getElementById('led-program-title').textContent = prj.name;
+
+      const curPrize = prj.prizes.find((p) => p.id === prj.currentPrizeId) || prj.prizes[0];
+      const activeAnim = prj.activeAnimation;
+
+      if (curPrize) {
+        document.getElementById('led-prize-banner').textContent =
+          `${curPrize.name} • ${curPrize.giftName} (Còn ${curPrize.totalSlots - curPrize.drawnCount}/${curPrize.totalSlots} suất)`;
+      }
+
+      const stage = document.getElementById('led-effect-stage');
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+
+      if (!activeAnim) {
+        stage.innerHTML = `
+          <div class="reel-chassis">
+            ${'88888'.split('').map((ch) => `<div class="reel-window"><span class="reel-digit">${ch}</span></div>`).join('')}
+          </div>
+          <div style="font-family:var(--font-display);font-size:1.25rem;color:var(--brand-bright);font-weight:700;letter-spacing:0.04em">
+            SẴN SÀNG QUAY THƯỞNG CÔNG BẰNG CSPRNG
+          </div>
+        `;
+        return;
+      }
+
+      const style = activeAnim.drawStyle || 'DIGIT_REEL';
+      const winners = activeAnim.winners || [];
+      const primaryWinner = winners[0] || { code: '00000', name: 'NGƯỜI CHIẾN THẮNG', dept: '' };
+      const codeChars = String(primaryWinner.code || '00000').split('');
+      const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+      const loop = () => {
+        const now = Date.now();
+        const isPaused = activeAnim.state === 'PAUSED';
+        const isRevealed = activeAnim.state === 'REVEALED' || (!isPaused && now >= activeAnim.revealAtMs);
+
+        if (isRevealed) {
+          if (lastRevealedRoundId !== activeAnim.roundId) {
+            lastRevealedRoundId = activeAnim.roundId;
+            UDIKA.playSfx('fanfare');
+            UDIKA.haptic([40, 60, 120]);
+            if (!activeAnim.staticFallback) UDIKA.confettiBurst();
+          }
+
+          if (winners.length === 1) {
+            const disp = formatWinnerDisplay(primaryWinner, prj.displayFormat);
+            stage.innerHTML = `
+              <div class="reel-chassis pop-anim">
+                ${codeChars.map((ch) => `<div class="reel-window locked"><span class="reel-digit">${UDIKA.escapeHtml(ch)}</span></div>`).join('')}
+              </div>
+              <div class="winner-plaque pop-anim">
+                <div style="font-family:var(--font-mono);font-size:0.85rem;color:var(--brand-bright);font-weight:800;letter-spacing:0.14em">
+                  🏆 CHÚC MỪNG CHỦ NHÂN ${UDIKA.escapeHtml(activeAnim.prizeName.toUpperCase())} 🏆
+                </div>
+                <div style="font-family:var(--font-display);font-size:clamp(1.9rem, 4vw, 3.25rem);font-weight:800;color:#fff;margin:8px 0">
+                  ${UDIKA.escapeHtml(disp.primary)}
+                </div>
+                <div style="font-size:1.2rem;color:var(--brand-bright);font-weight:700">
+                  ${UDIKA.escapeHtml(disp.secondary)}
+                </div>
+                <div style="margin-top:10px;font-family:var(--font-mono);font-size:0.75rem;color:var(--text-muted)">
+                  Lượt: ${UDIKA.escapeHtml(activeAnim.roundId)} • SHA-256: ${UDIKA.escapeHtml((activeAnim.verificationHash || '').slice(0, 18))}
+                </div>
+              </div>
+            `;
+          } else {
+            stage.innerHTML = `
+              <div style="font-family:var(--font-display);font-size:1.35rem;font-weight:800;color:var(--brand-bright);margin-bottom:6px">
+                🎉 VINH DANH ${winners.length} CHỦ NHÂN ${UDIKA.escapeHtml(activeAnim.prizeName.toUpperCase())} 🎉
+              </div>
+              <div class="winner-grid">
+                ${winners
+                  .map((w, idx) => {
+                    const d = formatWinnerDisplay(w, prj.displayFormat);
+                    return `<div class="winner-card stagger-item" style="animation-delay:${Math.min(idx * 45, 500)}ms">
+                      <div style="font-family:var(--font-mono);font-size:1.35rem;font-weight:800;color:var(--brand-bright)">${UDIKA.escapeHtml(w.code)}</div>
+                      <div style="font-family:var(--font-display);font-size:1.08rem;font-weight:700;color:#fff;margin:4px 0">${UDIKA.escapeHtml(w.name)}</div>
+                      <div style="font-size:0.8rem;color:var(--text-muted)">${UDIKA.escapeHtml(d.secondary)}</div>
+                    </div>`;
+                  })
+                  .join('')}
+              </div>
+            `;
+          }
+          return;
+        }
+
+        const totalDur = Math.max(1000, activeAnim.revealAtMs - activeAnim.startedAtMs);
+        const rem = isPaused ? activeAnim.pausedRemainingMs || 2000 : Math.max(0, activeAnim.revealAtMs - now);
+        const progress = Math.min(1, Math.max(0, 1 - rem / totalDur));
+
+        if (Math.random() < 0.26 && !isPaused) UDIKA.playSfx('tick');
+
+        if (style === 'DIGIT_REEL') {
+          const digitsHtml = codeChars
+            .map((targetChar, idx) => {
+              const lockThreshold = 0.42 + ((idx + 1) / codeChars.length) * 0.54;
+              const locked = progress >= lockThreshold;
+              const shown = locked
+                ? targetChar
+                : /[0-9]/.test(targetChar)
+                ? String(Math.floor((now / 42 + idx * 3) % 10))
+                : alphabet[Math.floor((now / 48 + idx * 5) % alphabet.length)];
+              return `<div class="reel-window ${locked ? 'locked' : 'spinning'}"><span class="reel-digit">${UDIKA.escapeHtml(shown)}</span></div>`;
+            })
+            .join('');
+          stage.innerHTML = `
+            <div class="reel-chassis">${digitsHtml}</div>
+            <div style="font-family:var(--font-mono);font-size:1rem;color:var(--brand-bright);font-weight:700">
+              ⚡ ĐANG QUAY LỒNG SỐ CƠ HỌC... CÒN ${(rem / 1000).toFixed(1)}s
+            </div>
+          `;
+        } else if (style === 'NAME_REEL' || style === 'BATCH_GRID') {
+          const pool = prj.participants;
+          const randomPerson = pool[Math.floor((now / 62) % Math.max(1, pool.length))] || primaryWinner;
+          stage.innerHTML = `
+            <div class="winner-plaque">
+              <div style="font-family:var(--font-mono);font-size:0.84rem;color:var(--brand-bright)">
+                ⚡ ĐANG QUAY ${style === 'BATCH_GRID' ? `HÀNG LOẠT (${winners.length} SUẤT)` : 'CUỘN HỌ TÊN'} • CÒN ${(rem / 1000).toFixed(1)}s
+              </div>
+              <div style="font-family:var(--font-display);font-size:clamp(1.9rem, 4vw, 3.1rem);font-weight:800;margin:12px 0;color:#fff">
+                ${UDIKA.escapeHtml(randomPerson.code)} – ${UDIKA.escapeHtml(randomPerson.name)}
+              </div>
+              <div style="color:var(--text-secondary)">${UDIKA.escapeHtml(randomPerson.dept || '')}</div>
+            </div>
+          `;
+        } else if (style === 'WHEEL') {
+          const deg = ((1 - Math.pow(1 - progress, 3)) * 2160).toFixed(1);
+          const pointerKick = progress < 0.94 ? (Math.sin(now / 38) * 14).toFixed(1) : '0';
+          stage.innerHTML = `
+            <div style="position:relative;margin:18px 0">
+              <div style="position:absolute;top:-18px;left:50%;transform:translateX(-50%) rotate(${pointerKick}deg);transform-origin:50% 0;z-index:5;font-size:2.1rem;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.8))">🔻</div>
+              <div style="width:260px;height:260px;border-radius:50%;border:10px solid var(--brand-bright);display:flex;align-items:center;justify-content:center;transform:rotate(${deg}deg);background:conic-gradient(#f59e0b 0deg 45deg, #0f172a 45deg 90deg, #ef4444 90deg 135deg, #1e293b 135deg 180deg, #10b981 180deg 225deg, #0f172a 225deg 270deg, #06b6d4 270deg 315deg, #1e293b 315deg 360deg);box-shadow:0 20px 50px rgba(0,0,0,0.75),0 0 35px var(--brand-glow)">
+                <div style="width:76px;height:76px;border-radius:50%;background:#05070e;border:3px solid var(--brand-bright);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-weight:800;color:var(--brand-bright)">UDIKA</div>
+              </div>
+            </div>
+            <div style="font-family:var(--font-mono);font-size:1rem;color:var(--brand-bright);font-weight:700">
+              🎡 VÒNG QUAY MAY MẮN SÂN KHẤU... ${(rem / 1000).toFixed(1)}s
+            </div>
+          `;
+        } else if (style === 'LOTTO_CAGE') {
+          const pool = prj.participants;
+          const balls = Array.from({ length: 5 }, (_, i) => {
+            const p = pool[Math.floor((now / 75 + i * 7) % Math.max(1, pool.length))] || primaryWinner;
+            const dy = UDIKA.reducedMotion ? 0 : Math.sin(now / 95 + i * 1.4) * 20;
+            const dx = UDIKA.reducedMotion ? 0 : Math.cos(now / 120 + i * 1.9) * 8;
+            return `<div class="lotto-ball" style="transform:translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)">${UDIKA.escapeHtml(p.code)}</div>`;
+          }).join('');
+          stage.innerHTML = `
+            <div class="lotto-dome">${balls}</div>
+            <div style="font-family:var(--font-mono);font-size:1rem;color:var(--brand-bright);font-weight:700">
+              🎱 LỒNG CẦU KHÍ NÉN ĐANG ĐẢO MÃ... ${(rem / 1000).toFixed(1)}s
+            </div>
+          `;
+        } else if (style === 'GIFT_BOX') {
+          // Disney Anticipation -> Shake -> Swell before burst
+          const amp = 4 + progress * 14;
+          const rot = UDIKA.reducedMotion ? 0 : (Math.sin(now / 32) * amp).toFixed(1);
+          const sc = (1 + progress * 0.18).toFixed(2);
+          stage.innerHTML = `
+            <div style="font-size:7.2rem;transform:rotate(${rot}deg) scale(${sc});filter:drop-shadow(0 0 36px var(--brand-glow));margin:18px 0">🎁</div>
+            <div style="font-family:var(--font-mono);font-size:1.05rem;color:var(--brand-bright);font-weight:800">
+              ✨ HỘP QUÀ ÁNH SÁNG SẮP BUNG MỞ... ${(rem / 1000).toFixed(1)}s
+            </div>
+          `;
+        }
+
+        animFrameId = requestAnimationFrame(loop);
+      };
+
+      animFrameId = requestAnimationFrame(loop);
+    }
+
+    async function saveProgramConfig() {
+      try {
+        await UDIKA.api('/api/lucky-draw/settings', 'POST', {
+          code: document.getElementById('cfg-code').value.trim(),
+          name: document.getElementById('cfg-name').value.trim(),
+          client: document.getElementById('cfg-client').value.trim(),
+          location: document.getElementById('cfg-location').value.trim(),
+          slogan: document.getElementById('cfg-slogan').value.trim()
+        });
+        UDIKA.toast('Đã lưu thông tin chương trình', 'success');
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function applyThemeChange() {
+      try {
+        await UDIKA.api('/api/lucky-draw/settings', 'POST', {
+          theme: document.getElementById('brand-theme').value,
+          displayFormat: document.getElementById('brand-format').value,
+          aspectRatio: document.getElementById('brand-aspect').value
+        });
+        UDIKA.toast('Đã áp dụng giao diện Brand Studio', 'success');
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function selectCurrentPrize(prizeId) {
+      try {
+        await UDIKA.api('/api/lucky-draw/settings', 'POST', { currentPrizeId: prizeId });
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function toggleRehearsalMode() {
+      try {
+        const next = !appState.project.rehearsalMode;
+        await UDIKA.api('/api/lucky-draw/settings', 'POST', { rehearsalMode: next });
+        UDIKA.toast(next ? 'Đã bật Chế độ Tổng duyệt (dữ liệu thử riêng)' : 'Đã chuyển về Chế độ Chính thức', 'success');
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    function loadCsvFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById('import-raw').value = reader.result;
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    async function submitImport(mode) {
+      try {
+        const rawText = document.getElementById('import-raw').value;
+        if (!rawText.trim()) return UDIKA.toast('Vui lòng nhập hoặc dán danh sách trước', 'error');
+        const res = await UDIKA.api('/api/lucky-draw/import', 'POST', { rawText, mode });
+        const rep = res.report;
+        document.getElementById('import-report').innerHTML =
+          `✓ Đã xử lý ${rep.totalLines} dòng: <strong>${rep.validCount} hợp lệ</strong>, ${rep.duplicateCount} trùng mã, ${rep.rejectedCount} từ chối.`;
+        UDIKA.toast(`Nhập thành công ${rep.validCount} người tham gia`, 'success');
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    function editPrize(prz) {
+      document.getElementById('prz-id').value = prz.id;
+      document.getElementById('prz-name').value = prz.name;
+      document.getElementById('prz-gift').value = prz.giftName;
+      document.getElementById('prz-slots').value = prz.totalSlots;
+      document.getElementById('prz-perturn').value = prz.perTurn;
+      document.getElementById('prz-duration').value = prz.durationSec;
+      document.getElementById('prz-style').value = prz.drawStyle;
+    }
+
+    async function savePrizeForm() {
+      try {
+        await UDIKA.api('/api/lucky-draw/prize', 'POST', {
+          id: document.getElementById('prz-id').value || null,
+          name: document.getElementById('prz-name').value.trim(),
+          giftName: document.getElementById('prz-gift').value.trim(),
+          totalSlots: document.getElementById('prz-slots').value,
+          perTurn: document.getElementById('prz-perturn').value,
+          durationSec: document.getElementById('prz-duration').value,
+          drawStyle: document.getElementById('prz-style').value
+        });
+        document.getElementById('prz-id').value = '';
+        UDIKA.toast('Đã lưu cấu hình giải thưởng', 'success');
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function lockProjectNow() {
+      try {
+        const res = await UDIKA.api('/api/lucky-draw/lock', 'POST', {});
+        UDIKA.toast(`Đã khóa dữ liệu! Snapshot: ${res.lockedSnapshotHash.slice(0, 12)}...`, 'success');
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    let drawLock = false;
+    async function triggerFairDraw() {
+      if (drawLock) return;
+      drawLock = true;
+      try {
+        UDIKA.initAudio();
+        UDIKA.playSfx('boost');
+        const prizeId = document.getElementById('mc-prize-select').value;
+        const requestId = `DRAW_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        await UDIKA.api('/api/lucky-draw/draw', 'POST', { requestId, prizeId, actor: 'MC' });
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      } finally {
+        setTimeout(() => { drawLock = false; }, 600);
+      }
+    }
+
+    async function controlAnim(action) {
+      try {
+        await UDIKA.api('/api/lucky-draw/animation', 'POST', { action, actor: 'MC' });
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function updateClaim(roundId, participantId, status) {
+      try {
+        await UDIKA.api('/api/lucky-draw/claim', 'POST', { roundId, participantId, status });
+        UDIKA.toast('Đã cập nhật trạng thái nhận giải', 'success');
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function promptReplacement(originalRoundId, participantId, name) {
+      const reason = prompt(`Nhập lý do quay thay thế cho "${name}" (VD: Vắng mặt sau 3 lần gọi):`, 'Vắng mặt tại hội trường');
+      if (!reason) return;
+      const approvedBy = prompt('Nhập tên Giám sát phê duyệt độc lập:', 'Ban Giám Sát Sự Kiện');
+      if (!approvedBy) return;
+      try {
+        await UDIKA.api('/api/lucky-draw/replacement', 'POST', {
+          requestId: `REP_${Date.now()}`,
+          originalRoundId,
+          participantId,
+          reason,
+          approvedBy
+        });
+        UDIKA.toast('Đã thực hiện lượt quay thay thế hợp lệ', 'success');
+        switchRole('mc');
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    async function resetProjectDemo() {
+      if (!confirm('Khôi phục dự án mẫu mới sẽ xóa lịch sử quay hiện tại. Tiếp tục?')) return;
+      try {
+        await UDIKA.api('/api/lucky-draw/reset', 'POST', {});
+        UDIKA.toast('Đã khôi phục dự án mẫu mới', 'success');
+      } catch (e) {
+        UDIKA.toast(e.message, 'error');
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && currentRole === 'mc' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') {
+        e.preventDefault();
+        triggerFairDraw();
+      }
+    });
+
+    initStageBokeh();
+    switchRole(currentRole);
+    connectStream();
+  </script>
+</body>
+</html>

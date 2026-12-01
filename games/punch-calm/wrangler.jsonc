@@ -1,0 +1,18 @@
+// Cấu hình Cloudflare Pages: phục vụ dist/ + Pages Function /api/plays (functions/)
+// Tên miền: punch-calm.crosstechedu.com (CNAME -> punch-calm.pages.dev)
+{
+  "name": "punch-calm",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-11-01",
+  // D1 cho API phân quyền: `npx wrangler d1 create punch-calm` rồi thay database_id; chạy migration:
+  // `npx wrangler d1 migrations apply punch-calm --remote`. Secret: `npx wrangler pages secret put BOOTSTRAP_TOKEN`.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "punch-calm", "database_id": "THAY_BANG_ID_THAT", "migrations_dir": "migrations" }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "QUOTA",
+      "id": "981776c624a7402e9cbf0539242e9f9e"
+    }
+  ]
+}

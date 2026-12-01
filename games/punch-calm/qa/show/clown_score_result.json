@@ -1,0 +1,179 @@
+[
+ {
+  "id": "CL-1",
+  "name": "Đấm TRÚNG mặt chú hề: cú trúng +1, điểm tăng, combo +1",
+  "result": "PASS",
+  "evidence": {
+   "game": "clown",
+   "before": {
+    "score": 0,
+    "hits": 0,
+    "miss": 0,
+    "combo": 0,
+    "maxCombo": 0,
+    "whiffs": 0
+   },
+   "after": {
+    "score": 15,
+    "hits": 1,
+    "miss": 0,
+    "combo": 1,
+    "maxCombo": 1,
+    "whiffs": 0
+   }
+  }
+ },
+ {
+  "id": "CL-2",
+  "name": "Đấm TRƯỢT (chỗ trống): không cộng cú trúng, không cộng điểm",
+  "result": "PASS",
+  "evidence": {
+   "spot": [
+    30,
+    700
+   ],
+   "before": {
+    "score": 15,
+    "hits": 1,
+    "miss": 0,
+    "combo": 1,
+    "maxCombo": 1,
+    "whiffs": 0
+   },
+   "after": {
+    "score": 15,
+    "hits": 1,
+    "miss": 0,
+    "combo": 1,
+    "maxCombo": 1,
+    "whiffs": 1
+   }
+  }
+ },
+ {
+  "id": "CL-3",
+  "name": "Đấm LIÊN TỤC 15 cú trúng: mỗi cú +1 cú trúng, điểm tăng mỗi cú, combo đạt ≥ 5",
+  "result": "PASS",
+  "evidence": {
+   "hits_score_combo": [
+    [
+     2,
+     32,
+     2
+    ],
+    [
+     5,
+     95,
+     5
+    ],
+    [
+     8,
+     176,
+     8
+    ],
+    [
+     11,
+     325,
+     11
+    ],
+    [
+     14,
+     430,
+     14
+    ],
+    [
+     16,
+     575,
+     16
+    ]
+   ]
+  }
+ },
+ {
+  "id": "CL-4",
+  "name": "HAI TAY cùng lúc trúng HAI chú hề: cả hai được tính (+2) — kiểm logic engine, không phải camera",
+  "result": "PASS",
+  "evidence": {
+   "ket_qua": [
+    "hit",
+    "hit"
+   ],
+   "before": {
+    "score": 575,
+    "hits": 16,
+    "miss": 0,
+    "combo": 16,
+    "maxCombo": 16,
+    "whiffs": 1
+   },
+   "after": {
+    "score": 645,
+    "hits": 18,
+    "miss": 0,
+    "combo": 18,
+    "maxCombo": 18,
+    "whiffs": 1
+   }
+  }
+ },
+ {
+  "id": "CL-5",
+  "name": "HAI TAY cùng một chú hề: chỉ tính một cú, cú kia là trùng (không cộng đôi)",
+  "result": "PASS",
+  "evidence": {
+   "ket_qua": [
+    "hit",
+    "duplicate"
+   ],
+   "before": {
+    "score": 645,
+    "hits": 18,
+    "miss": 0,
+    "combo": 18,
+    "maxCombo": 18,
+    "whiffs": 1
+   },
+   "after": {
+    "score": 680,
+    "hits": 19,
+    "miss": 0,
+    "combo": 19,
+    "maxCombo": 19,
+    "whiffs": 1
+   }
+  }
+ },
+ {
+  "id": "CL-6",
+  "name": "Cùng một cú đấm báo hai lần → chỉ tính một lần",
+  "result": "PASS",
+  "evidence": {
+   "ket_qua": [
+    "hit",
+    "ignored"
+   ],
+   "before": {
+    "score": 680,
+    "hits": 19,
+    "miss": 0,
+    "combo": 19,
+    "maxCombo": 19,
+    "whiffs": 1
+   },
+   "after": {
+    "score": 815,
+    "hits": 20,
+    "miss": 0,
+    "combo": 20,
+    "maxCombo": 20,
+    "whiffs": 1
+   }
+  }
+ },
+ {
+  "id": "CL-ERR",
+  "name": "Không lỗi JavaScript",
+  "result": "PASS",
+  "evidence": []
+ }
+]

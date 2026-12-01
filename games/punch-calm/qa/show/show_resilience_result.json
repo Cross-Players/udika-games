@@ -1,0 +1,145 @@
+[
+ {
+  "id": "R1",
+  "name": "ĐÓNG cửa sổ LED giữa ván SOLO → máy chủ GIỮ ván; mở lại LED → khôi phục điểm & đồng hồ, tạm dừng an toàn; RESUME chơi tiếp từ đúng chỗ",
+  "result": "PASS",
+  "evidence": {
+   "trước_khi_đóng": {
+    "score": 525,
+    "timeLeftMs": 33487,
+    "hits": 24
+   },
+   "máy_chủ_giữ": {
+    "score": 525,
+    "timeLeftMs": 33192,
+    "hits": 24
+   },
+   "mở_lại": {
+    "state": "resume_ready",
+    "score": 525,
+    "timeLeftMs": 33000
+   },
+   "sau_RESUME": {
+    "state": "playing",
+    "score": 525,
+    "timeLeftMs": 32852
+   },
+   "chơi_tiếp": {
+    "score": 840,
+    "timeLeftMs": 28528
+   },
+   "cảnh_báo_KTV": "⚠ LED chưa kết nối — bấm 'Mở / mở lại LED'. Ván SOLO đang được GIỮ, sẽ khôi phục khi mở lại.\n⚠ Ván SOLO bị gián đoạn do LED: ĐÃ GIỮ 525 điểm, còn 34 s (Khách A)",
+   "cảnh_báo_khi_mở_lại": "⚠ Ván SOLO bị gián đoạn do LED: ĐÃ GIỮ 525 điểm, còn 34 s (Khách A). Đã khôi phục trên LED — bấm RESUME để chơi tiếp. Huỷ ván = bỏ; KẾT THÚC = chốt điểm đã có.\n"
+  }
+ },
+ {
+  "id": "R2",
+  "name": "TẢI LẠI cửa sổ LED giữa ván → khôi phục, RESUME chơi tiếp (điểm không mất)",
+  "result": "PASS",
+  "evidence": {
+   "trước": {
+    "score": 840,
+    "timeLeftMs": 28397
+   },
+   "sau_tải_lại": {
+    "state": "resume_ready",
+    "score": 840,
+    "timeLeftMs": 28000
+   }
+  }
+ },
+ {
+  "id": "R3",
+  "name": "Lệnh 'Tải lại LED' từ bàn điều khiển giữa ván → không mất ván (khôi phục + RESUME)",
+  "result": "PASS",
+  "evidence": {
+   "trước": {
+    "score": 930,
+    "timeLeftMs": 25447
+   },
+   "sau": {
+    "state": "resume_ready",
+    "score": 930,
+    "timeLeftMs": 25000
+   }
+  }
+ },
+ {
+  "id": "R4",
+  "name": "Đổi độ phân giải cửa sổ LED giữa ván (1280×720 → 2560×1080 → 1920×1080): ván không khởi động lại, điểm tiếp tục tăng",
+  "result": "PASS",
+  "evidence": {
+   "trước": 930,
+   "các_bước": [
+    [
+     1280,
+     720,
+     "playing",
+     1020
+    ],
+    [
+     2560,
+     1080,
+     "playing",
+     1235
+    ],
+    [
+     1920,
+     1080,
+     "playing",
+     1245
+    ]
+   ]
+  }
+ },
+ {
+  "id": "R5",
+  "name": "Mất nhận diện giữa ván → ván TỰ TẠM DỪNG an toàn (đồng hồ & điểm đứng yên) + cảnh báo RIÊNG trên bàn điều khiển; hết sự cố → chơi tiếp",
+  "result": "PASS",
+  "evidence": {
+   "khi_mất": {
+    "state": "recovering",
+    "score": 1245,
+    "timeLeftMs": 19887
+   },
+   "1,5_s_sau": {
+    "state": "recovering",
+    "score": 1245,
+    "timeLeftMs": 19887
+   },
+   "cảnh_báo": "⚠ MẤT NHẬN DIỆN (camera / người chơi) — ván đã tự tạm dừng an toàn, đồng hồ và điểm giữ nguyên. Kiểm tra camera, người chơi vào lại vùng chơi.\n⚠ LED đổi màn hìn",
+   "sau": "playing"
+  }
+ },
+ {
+  "id": "R6",
+  "name": "LED đóng, chưa mở lại → KẾT THÚC chốt đúng phần đã chơi (ghi bảng thành tích), không mất điểm",
+  "result": "PASS",
+  "evidence": {
+   "trước_khi_đóng": 1475,
+   "máy_chủ_giữ": 1475,
+   "bảng_thành_tích": [
+    {
+     "name": "Khách A",
+     "score": 1475,
+     "game": "bag",
+     "at": 1796091257865
+    }
+   ]
+  }
+ },
+ {
+  "id": "R7",
+  "name": "LED đóng giữa ván → kỹ thuật viên chọn Huỷ ván → bỏ ván giữ tạm, không ghi kết quả",
+  "result": "PASS",
+  "evidence": {
+   "đã_giữ": true
+  }
+ },
+ {
+  "id": "R-ERR",
+  "name": "Không lỗi JavaScript ở bàn điều khiển / LED",
+  "result": "PASS",
+  "evidence": []
+ }
+]
