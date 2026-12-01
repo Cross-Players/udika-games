@@ -1,5 +1,5 @@
 import { dark, light, mix } from "../art/party";
-import { QUALITY_SPEC, quality } from "../render/quality";
+import { MAX_DPR, QUALITY_SPEC, quality } from "../render/quality";
 
 /**
  * TƯỜNG PHA LÊ NĂNG LƯỢNG (Game 04, v0.9.0-rc.2) — chỉ phần HÌNH ẢNH; luật (HP, số khối, lớp, điểm) giữ nguyên trong smash.ts.
@@ -47,7 +47,7 @@ function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
 
 /** Ảnh viên gạch đã vẽ sẵn (không gồm chữ / vết nứt / HP — những thứ thay đổi theo thời gian) */
 export function brickSprite(col: string, w: number, h: number, tier: Tier, special: boolean, kids: boolean): HTMLCanvasElement {
-  const dpr = Math.min(2, typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
+  const dpr = Math.min(MAX_DPR, typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
   const q = quality();
   const key = `${col}|${Math.round(w)}|${Math.round(h)}|${tier}|${special ? 1 : 0}|${kids ? 1 : 0}|${q}|${dpr}`;
   const hit = sprites.get(key);

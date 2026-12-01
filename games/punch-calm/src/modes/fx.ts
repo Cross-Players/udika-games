@@ -1,5 +1,6 @@
 import { UI_FONT } from "../ui/fonts";
 import { DISPLAY_FONT, EASE, TYPE } from "../ui/tokens";
+import { allowShadow } from "../render/quality";
 
 /**
  * FX MANAGER — MỘT module hiệu ứng duy nhất cho mọi chế độ mới. Các chế độ KHÔNG tự vẽ hiệu ứng riêng.
@@ -442,7 +443,7 @@ export class Fx {
       c.textBaseline = "middle";
       c.fillStyle = f.color;
       c.shadowColor = "rgba(0,0,0,.6)";
-      c.shadowBlur = 6;
+      c.shadowBlur = allowShadow() ? 6 : 0;
       c.fillText(f.text, f.x, f.y - EASE.outCubic(k) * 40);
       c.restore();
     }
@@ -521,7 +522,7 @@ export class Fx {
     }
     c.strokeText(a.text, 0, 0);
     c.shadowColor = a.color;
-    c.shadowBlur = this.reduce ? 0 : size * (0.2 + a.level * 0.08);
+    c.shadowBlur = this.reduce || !allowShadow() ? 0 : size * (0.2 + a.level * 0.08);
     const face = c.createLinearGradient(0, -size * 0.5, 0, size * 0.5);
     face.addColorStop(0, shade(a.color, 0.55));
     face.addColorStop(0.48, shade(a.color, 0.15));

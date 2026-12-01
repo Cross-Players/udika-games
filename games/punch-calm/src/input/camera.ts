@@ -26,21 +26,29 @@ export async function openCamera(video: HTMLVideoElement, deviceId?: string): Pr
   // Ưu tiên 1280×720 @ 60 fps; dùng "ideal" (không ép) để máy không hỗ trợ tự chọn cấu hình gần nhất
   // (thường 720p@30 hoặc 640×480@30) thay vì báo lỗi. FPS / độ phân giải THẬT đo sau khi mở (Camera Diagnostics).
   // "low": máy yếu / chạy AI bằng CPU — 640×480@30 nhẹ hơn nhiều.
-  // Trên Safari/iOS luôn ưu tiên 640×480@30 để giảm tải RAM/CPU và tránh WebKit tự đóng tab.
-  const isWebkitSafari =
+  // Trên iPhone/iPad ưu tiên 480×360@24fps (MediaPipe Pose nội bộ chỉ dùng 256×256) để giảm mạnh RAM/CPU & tránh sập tab.
+  // Trên Safari macOS ưu tiên 640×480@30fps.
+  const isIOS =
     typeof navigator !== "undefined" &&
     (/iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-      (/Safari/i.test(navigator.userAgent) && !/Chrome|Chromium|Edg|OPR|Firefox|Android/i.test(navigator.userAgent)));
+      (/Macintosh/i.test(navigator.userAgent) && (navigator.maxTouchPoints ?? 0) > 1));
+  const isMacSafari =
+    typeof navigator !== "undefined" &&
+    !isIOS &&
+    /Safari/i.test(navigator.userAgent) &&
+    !/Chrome|Chromium|Edg|OPR|Firefox|Android/i.test(navigator.userAgent);
   const pref = cameraPreference();
-  const lowRes = pref === "low" || isWebkitSafari;
+  const idealW = isIOS ? 480 : pref === "low" || isMacSafari ? 640 : 1280;
+  const idealH = isIOS ? 360 : pref === "low" || isMacSafari ? 480 : 720;
+  const idealFps = isIOS ? 24 : pref === "low" || isMacSafari ? 30 : 60;
   const constraints = (id?: string): MediaStreamConstraints => ({
     audio: false,
     video: {
       deviceId: id ? { exact: id } : undefined,
       facingMode: id ? undefined : "user",
-      width: { ideal: lowRes ? 640 : 1280 },
-      height: { ideal: lowRes ? 480 : 720 },
-      frameRate: { ideal: lowRes ? 30 : 60 },
+      width: { ideal: idealW },
+      height: { ideal: idealH },
+      frameRate: { ideal: idealFps },
     },
   });
   let stream: MediaStream;

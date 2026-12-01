@@ -11,6 +11,11 @@ import { breadcrumb, logError } from "../telemetry/errorLog";
 import { PlayerLock, type Body, type StartCheck } from "./playerLock";
 import { QualityGate, frameStats, judgeQuality, toGray, type FrameStats, type QualityVerdict } from "./quality";
 import { loadStation } from "./station";
+import { IS_IOS } from "../render/quality";
+
+/** Trên iPhone/iPad: tối đa ~20 fps suy luận AI (~50 ms/lần) để tránh nghẽn main thread khi chạy CPU */
+const IOS_MIN_DETECT_MS = 50;
+const QUALITY_SAMPLE_MS = IS_IOS ? 2000 : 500;
 
 /**
  * Lý do KHÔNG được tính điểm lúc này (cổng tính điểm). Game tạm dừng đồng hồ + khoá điểm khi khác null.
@@ -164,7 +169,7 @@ export class CameraInput implements InputSource {
     this.beginScoring();
     this.startChain();
     this.watchdog ||= window.setInterval(this.checkStall, 1000);
-    this.qTimer ||= window.setInterval(this.sampleQuality, 500);
+    this.qTimer ||= window.setInterval(this.sampleQuality, QUALITY_SAMPLE_MS);
   }
 
   stop(): void {
@@ -195,7 +200,7 @@ export class CameraInput implements InputSource {
     this.lock.zone = loadStation().zone;
     this.startChain();
     this.watchdog ||= window.setInterval(this.checkStall, 1000);
-    this.qTimer ||= window.setInterval(this.sampleQuality, 500);
+    this.qTimer ||= window.setInterval(this.sampleQuality, QUALITY_SAMPLE_MS);
   }
 
   /** Thông tin camera đang chạy (Diagnostics) */
@@ -430,6 +435,8 @@ export class CameraInput implements InputSource {
    * MỚI NHẤT — các khung ở giữa bị bỏ, không bao giờ có hàng đợi, độ trễ không tăng dần theo thời gian.
    * Cùng một khung không bao giờ xử lý hai lần (so currentTime / mediaTime).
    */
+  private lastProcessAt = 0;
+
   private tick = (id: number, now?: number, meta?: VideoFrameMeta) => {
     if (!this.running || id !== this.chain) return;
     const v = this.video;
@@ -449,9 +456,13 @@ export class CameraInput implements InputSource {
         const capture = meta?.captureTime && meta.captureTime <= t && t - meta.captureTime < 1000 ? meta.captureTime : (now ?? t);
         latency.frameAge.push(t - capture);
         this.frameArrived();
-        this.process(capture);
-        latency.inference.push(performance.now() - t);
-        latency.frameProcessed(t);
+        // Trên iOS: giới hạn nhịp gọi AI (~20 fps) để CPU kịp render mượt 60 fps và đỡ nóng máy
+        if (!IS_IOS || t - this.lastProcessAt >= IOS_MIN_DETECT_MS) {
+          this.lastProcessAt = t;
+          this.process(capture);
+          latency.inference.push(performance.now() - t);
+          latency.frameProcessed(t);
+        }
         this.detectErrors = 0;
       }
     } catch (e) {

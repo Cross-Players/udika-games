@@ -1,6 +1,6 @@
 import { STAGE, type Tone } from "../ui/tokens";
 import { liveScene, paintScene } from "./scenes";
-import { quality } from "../render/quality";
+import { MAX_DPR, quality } from "../render/quality";
 
 /**
  * NỀN SÂN KHẤU dùng chung mọi game (chỉ đổi màu theo game): gradient tối, 2–3 luồng spotlight quét chậm,
@@ -27,7 +27,7 @@ export class DarkStageBackdrop {
   scene = "";
 
   draw(c: CanvasRenderingContext2D, w: number, h: number, tone: Tone, floorY: number, now: number): void {
-    const dpr = typeof devicePixelRatio === "number" ? Math.min(2, devicePixelRatio) : 1;
+    const dpr = typeof devicePixelRatio === "number" ? Math.min(MAX_DPR, devicePixelRatio) : 1;
     const key = `${w}x${h}|${tone.base}|${floorY}|${this.image ? 1 : 0}|${this.logo ? 1 : 0}|${this.scene}`;
     if (key !== this.key || !this.cache) {
       this.key = key;

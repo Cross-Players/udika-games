@@ -3,6 +3,7 @@ import type { ChallengeTarget, GameModeKey, Position } from "../challenge/schema
 import { BaseMode } from "./base";
 import { dark, drawBuddy, light, mix, outBack, printOn, softShadow, starPath } from "../art/party";
 import { KIDS } from "../ui/style";
+import { allowShadow } from "../render/quality";
 import { probeHitsCircle, type ModeEngine, type ModeOutcome, type ModeTick, type PunchProbe, type Rect } from "./types";
 
 /**
@@ -190,7 +191,7 @@ export class TargetRushMode extends BaseMode implements ModeEngine {
         c.save();
         c.lineWidth = Math.max(2, r * 0.035);
         c.strokeStyle = live ? light(col, 0.25) : "rgba(120,200,255,.35)";
-        if (live) {
+        if (live && allowShadow()) {
           c.shadowColor = col;
           c.shadowBlur = r * 0.25;
         }
@@ -231,8 +232,10 @@ export class TargetRushMode extends BaseMode implements ModeEngine {
         c.save();
         c.lineWidth = Math.max(2, r * 0.05);
         c.strokeStyle = live ? light(col, 0.35) : "rgba(140,210,255,.45)";
-        c.shadowColor = live ? col : "#5fd0ff";
-        c.shadowBlur = live ? r * 0.35 : r * 0.12;
+        if (allowShadow()) {
+          c.shadowColor = live ? col : "#5fd0ff";
+          c.shadowBlur = live ? r * 0.35 : r * 0.12;
+        }
         c.beginPath();
         c.ellipse(px, top, rx * 0.97, ry * 0.95, 0, 0, Math.PI * 2);
         c.stroke();
@@ -255,13 +258,17 @@ export class TargetRushMode extends BaseMode implements ModeEngine {
           c.fill();
           c.lineWidth = Math.max(1.5, r * 0.025);
           c.strokeStyle = light(col, 0.3);
-          c.shadowColor = col;
-          c.shadowBlur = r * 0.18;
+          if (allowShadow()) {
+            c.shadowColor = col;
+            c.shadowBlur = r * 0.18;
+          }
           c.stroke();
           c.restore();
           c.save();
-          c.shadowColor = col;
-          c.shadowBlur = r * 0.12;
+          if (allowShadow()) {
+            c.shadowColor = col;
+            c.shadowBlur = r * 0.12;
+          }
           printOn(c, t.label.toUpperCase(), px, ly, sw * 0.88, sh * 0.84, { fill: "#ffffff", stroke: dark(col, 0.35), maxPx: Math.max(12, r * 0.26) * (this.c.gameplay.labelScale ?? 1), minPx: 9, maxLines: 2 });
           c.restore();
         }
@@ -293,7 +300,7 @@ export class TargetRushMode extends BaseMode implements ModeEngine {
         else if (!KIDS) {
           // BẢN NGƯỜI LỚN: nhân vật "văn phòng" — vest tối, sơ mi trắng, cà vạt màu mục tiêu, kính râm; quầng neon khi sáng
           c.save();
-          if (on) {
+          if (on && allowShadow()) {
             c.shadowColor = col;
             c.shadowBlur = s * 0.25;
           }
@@ -397,8 +404,10 @@ function drawBoard(c: CanvasRenderingContext2D, x: number, feet: number, s: numb
   // tâm vàng phát sáng + ngôi sao
   const cr = R * 0.2;
   c.save();
-  c.shadowColor = "#ffd23a";
-  c.shadowBlur = R * 0.5 * pulse;
+  if (allowShadow()) {
+    c.shadowColor = "#ffd23a";
+    c.shadowBlur = R * 0.5 * pulse;
+  }
   c.beginPath();
   c.arc(0, 0, cr, 0, Math.PI * 2);
   const cg = c.createRadialGradient(-cr * 0.3, -cr * 0.3, 1, 0, 0, cr);

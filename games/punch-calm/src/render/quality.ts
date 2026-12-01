@@ -8,8 +8,16 @@
 export type QualityPref = "auto" | "low" | "medium" | "high";
 export type Quality = "low" | "medium" | "high";
 
+export const IS_IOS: boolean =
+  typeof navigator !== "undefined" &&
+  (/iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (/Macintosh/i.test(navigator.userAgent) && (navigator.maxTouchPoints ?? 0) > 1));
+
+/** Trần devicePixelRatio: trên iPhone/iPad giới hạn 1.35 để giảm ~50% bộ nhớ Canvas (tránh Jetsam kill tab) */
+export const MAX_DPR: number = IS_IOS ? 1.35 : 2;
+
 const KEY = "punchcalm.gfx";
-let locked: Quality = "medium";
+let locked: Quality = IS_IOS ? "low" : "medium";
 
 export function qualityPref(): QualityPref {
   try {
@@ -43,6 +51,7 @@ export function autoQuality(): Quality {
   } catch {
     /* bỏ qua */
   }
+  if (IS_IOS) return "low";
   const cores = (typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 4;
   const mem = (typeof navigator !== "undefined" && (navigator as Navigator & { deviceMemory?: number }).deviceMemory) || 4;
   if (cores <= 2 || mem <= 2) return "low";
@@ -59,6 +68,10 @@ export function lockQuality(): Quality {
 
 export function quality(): Quality {
   return locked;
+}
+
+export function allowShadow(): boolean {
+  return QUALITY_SPEC[locked].shadow;
 }
 
 /** Bảng thông số dùng chung cho các trò */
