@@ -73,33 +73,40 @@ export function drawGiftBox(c: C, x: number, y: number, B: number, col: string, 
   return { mouthX: x + sx, mouthY: top - d * 0.5 };
 }
 
+const SPRING_COILS = 14;
+const SPRING_N = SPRING_COILS * 10;
+const springX = new Float32Array(SPRING_N + 1);
+const springY = new Float32Array(SPRING_N + 1);
+const springFront = new Uint8Array(SPRING_N + 1);
+
 /** Lò xo kim loại 3D (xoắn ốc liền mạch) từ (ax,ay) tới (bx,by): 14 vòng cố định — giãn ra thì thưa, nén lại thì dày.
  *  Đoạn phía sau vẽ tối (khuất), đoạn phía trước sáng + vệt phản quang → cảm giác chiều sâu kim loại. */
 export function drawSpring(c: C, ax: number, ay: number, bx: number, by: number, width: number): void {
   const dx = bx - ax;
   const dy = by - ay;
   const len = Math.hypot(dx, dy) || 1;
-  const coils = 14;
-  const N = coils * 20;
-  const step = len / coils;
+  const step = len / SPRING_COILS;
   const ry = width;
+  const amp = Math.min(step * 0.35, ry * 0.4);
   const lw = Math.max(2.5, width * 0.24);
-  const pts: { x: number; y: number; front: boolean }[] = [];
-  for (let i = 0; i <= N; i++) {
-    const t = i / N;
-    const th = t * coils * Math.PI * 2;
-    pts.push({ x: t * len + Math.sin(th) * Math.min(step * 0.35, ry * 0.4), y: Math.cos(th) * ry, front: Math.sin(th) > 0 });
+  for (let i = 0; i <= SPRING_N; i++) {
+    const t = i / SPRING_N;
+    const th = t * SPRING_COILS * Math.PI * 2;
+    const s = Math.sin(th);
+    springX[i] = t * len + s * amp;
+    springY[i] = Math.cos(th) * ry;
+    springFront[i] = s > 0 ? 1 : 0;
   }
   c.save();
   c.translate(ax, ay);
   c.rotate(Math.atan2(dy, dx));
   c.lineCap = "round";
-  const pass = (front: boolean) => {
+  const pass = (front: number) => {
     c.beginPath();
-    for (let i = 1; i < pts.length; i++) {
-      if (pts[i].front !== front) continue;
-      c.moveTo(pts[i - 1].x, pts[i - 1].y);
-      c.lineTo(pts[i].x, pts[i].y);
+    for (let i = 1; i <= SPRING_N; i++) {
+      if (springFront[i] !== front) continue;
+      c.moveTo(springX[i - 1], springY[i - 1]);
+      c.lineTo(springX[i], springY[i]);
     }
     c.strokeStyle = front ? "#56607a" : "#2f3646";
     c.lineWidth = lw * 1.4;
@@ -113,8 +120,8 @@ export function drawSpring(c: C, ax: number, ay: number, bx: number, by: number,
       c.stroke();
     }
   };
-  pass(false);
-  pass(true);
+  pass(0);
+  pass(1);
   c.restore();
 }
 

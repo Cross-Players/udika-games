@@ -190,6 +190,8 @@ export class Game {
     this.modeImages = images;
     this.mode = this.challenge ? createMode(this.challenge.mode) : null;
     this.renderer.gloves.enabled = this.challenge?.mode !== "dodge";
+    this.renderer.hidePreview = this.challenge?.mode === "dodge";
+    this.renderer.hideHands = this.challenge?.mode === "dodge";
     this.renderer.gloves.clear();
     this.rewards = null;
     this.renderer.modeLayer = this.mode ? (ctx, now) => this.drawMode(ctx, now) : null;
@@ -257,6 +259,7 @@ export class Game {
   /** Đổi nguồn cú đấm (chuột / camera). Nguồn cũ được dừng. */
   setInput(input: InputSource, showFactor = 1): void {
     this.input?.stop();
+    this.blockers.clear();
     this.input = input;
     this.boxes.showFactor = showFactor;
     input.onPunch((e) => this.onPunch(e));
@@ -285,6 +288,7 @@ export class Game {
     if (this.starting) return;
     this.starting = true;
     try {
+      this.blockers.clear();
       // chữ trong thử thách vẽ bằng canvas → phải có phông đủ dấu tiếng Việt trước khi vẽ khung đầu tiên
       await Promise.race([preloadFonts(), new Promise((r) => setTimeout(r, 2500))]);
       await this.input?.start();
@@ -334,17 +338,23 @@ export class Game {
 
   /** Huỷ ván đang chạy, KHÔNG ghi kết quả (xem trước của quản trị, đổi thử thách khi xem trước) */
   abort(): void {
-    if (this.state === "menu" || this.state === "over") return;
+    this.blockers.clear();
+    if (this.state === "menu") return;
+    if (this.state === "over") {
+      this.setState("menu");
+      return;
+    }
     const now = performance.now();
     this.score.locked = true;
     this.acceptPunchesFrom = Infinity;
     this.boxes.cancelAll(now);
     this.mode?.cancel(now);
     this.clock.pause(now);
-    this.input?.stop();
     this.renderer.countdown = null;
     this.hud.clearCombo();
     this.setState("menu");
+    this.input?.stop();
+    this.blockers.clear();
   }
 
   /** Arena: máy chủ báo hết giờ / chủ phòng kết thúc trận → kết thúc ván NGAY (khoá điểm, ra màn kết quả). */
@@ -612,6 +622,7 @@ export class Game {
       for (const it of this.rewards?.items ?? []) if (it.state === "available") it.state = "expired";
     }
     this.clock.pause(now);
+    this.blockers.clear();
     this.input?.stop();
     const stats = this.score.stats;
     const prevBest = this.best;

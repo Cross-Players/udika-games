@@ -275,19 +275,29 @@ const result = new ResultPopup(
     unlockAudio();
     // CHƠI LẠI: hỏi lại tên (điền sẵn võ sĩ vừa chơi → một chạm), người kế tiếp nhập tên mình
     if (!(await ensureFighter())) {
-      setStage("menu");
-      showOverlay(START_TEXT, false);
-      pwa.idle();
+      goHome();
       return;
     }
-    await game.start();
-    recordPlay();
-    tips.start();
+    try {
+      if (mode === "camera") setupCameraInput();
+      await game.start();
+      recordPlay();
+      overlay.hidden = true;
+      tips.start();
+    } catch (e) {
+      console.error(e);
+      goHome();
+      const msg =
+        e instanceof CameraError
+          ? e.message
+          : (e as Error)?.name === "ModelLoadError"
+            ? t("cam.retryModel", { msg: (e as Error).message })
+            : t("cam.modelFailed");
+      setStatus(msg, true);
+    }
   },
   () => {
-    setStage("menu");
-    showOverlay(START_TEXT, false);
-    pwa.idle();
+    goHome();
   },
 );
 /**
@@ -509,7 +519,7 @@ onProfileChange((p) => {
   game.onFrame = (now) => {
     if (last) perfManager.frame(now - last, now);
     last = now;
-    if (now - lastCp > 2000) {
+    if (now - lastCp > 5000) {
       lastCp = now;
       const st = game.score.stats;
       diag().checkpoint({ game: game.challenge?.mode ?? "clown", score: Math.round(st.score), hits: st.targetsHit, timeLeftS: Math.round(game.timeLeftMs(now) / 1000), input: mode });
@@ -657,12 +667,17 @@ function renderBlockMessage(c: CameraInput): void {
 function setupCameraInput(): CameraInput {
   mode = "camera";
   const wanted = (camWrap.hidden ? undefined : camSelect.value) || savedCamera();
-  // đổi camera, hoặc vừa đổi cách nhận diện (găng / tay trần) trong Cài đặt → tạo lại
-  if (camera && ((wanted && wanted !== currentCameraId()) || camera.mode !== effectiveTracking())) {
+  // chỉ tạo lại khi thật sự đổi camera hoặc đổi chế độ nhận diện (không huỷ oan khi vừa tắt stream về trang chủ)
+  const diffCam = wanted !== undefined && (camera?.streamLive() ? wanted !== currentCameraId() : wanted !== camera?.deviceId);
+  if (camera && (diffCam || camera.mode !== effectiveTracking())) {
     camera.dispose();
     camera = null;
   }
   camera ??= new CameraInput(video, canvas, wanted, effectiveTracking());
+  camMsg = null;
+  camFailed = false;
+  trackMsg = null;
+  showRecovery(null);
   wireCamera(camera);
   game.setInput(camera, 1);
   renderer.handsSource = () => camera?.hands ?? [];
@@ -677,6 +692,11 @@ function setupTouchInput(): void {
   mode = "mouse";
   camera?.dispose();
   camera = null;
+  camMsg = null;
+  camFailed = false;
+  trackMsg = null;
+  showRecovery(null);
+  document.body.classList.remove("cam-on");
   renderer.handsSource = null;
   renderer.preview = null;
   // Né đòn bằng chuột / cảm ứng: "đầu" là con trỏ — rê chuột / kéo ngón tay để né
@@ -809,17 +829,25 @@ function levelLabel(name: string, i: number): string {
 /* NÚT 🏠 (v0.8.8): đang chơi → tạm dừng + hỏi xác nhận → huỷ ván (không lưu) → về màn chọn trò */
 function goHome(): void {
   breadcrumb("go home");
+  result.hide();
   game.abort();
-  camera?.releaseStream(); // thoát chế độ chơi → TẮT camera (quyền riêng tư); mô hình AI vẫn giữ để lần sau vào nhanh
+  camera?.releaseStream(); // thoát chế độ chơi → TẮT camera ngay (quyền riêng tư); mô hình AI vẫn giữ để lần sau vào nhanh
+  camMsg = null;
+  camFailed = false;
+  trackMsg = null;
+  showRecovery(null);
+  document.body.classList.remove("cam-on");
   tips.stop();
   setStage("menu");
   showOverlay(START_TEXT, false);
   pwa.idle();
 }
 let quitDlg: HTMLDialogElement | null = null;
+let quitPaused = false;
 function askQuit(): void {
   if (["menu", "over"].includes(game.state)) return goHome();
-  if (game.state === "playing" || game.state === "countdown") game.pause();
+  quitPaused = game.state === "playing" || game.state === "countdown";
+  if (quitPaused) game.pause();
   if (!quitDlg) {
     quitDlg = document.createElement("dialog");
     quitDlg.className = "quit-dialog";
@@ -836,8 +864,13 @@ function askQuit(): void {
     row.append(stay, go);
     quitDlg.append(h, p, row);
     document.body.append(quitDlg);
-    stay.addEventListener("click", () => quitDlg!.close());
+    stay.addEventListener("click", () => {
+      quitDlg!.close();
+      if (quitPaused && game.state === "paused") game.resume();
+      quitPaused = false;
+    });
     go.addEventListener("click", () => {
+      quitPaused = false;
       quitDlg!.close();
       goHome();
     });

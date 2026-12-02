@@ -75,9 +75,19 @@ export function drawItems(c: C, rs: RewardSystem, now: number, images: Map<strin
   }
 }
 
+const pillWCache = new Map<string, number>();
+
 function pill(c: C, text: string, x: number, y: number, size: number, border: string): void {
-  c.font = `900 ${Math.round(size)}px ${UI_FONT}`;
-  const w = c.measureText(text).width + size * 1.1;
+  const px = Math.round(size);
+  c.font = `900 ${px}px ${UI_FONT}`;
+  const pk = `${text}|${px}`;
+  let tw = pillWCache.get(pk);
+  if (tw === undefined) {
+    if (pillWCache.size > 120) pillWCache.clear();
+    tw = c.measureText(text).width;
+    pillWCache.set(pk, tw);
+  }
+  const w = tw + size * 1.1;
   const h = size * 1.45;
   c.beginPath();
   c.roundRect(x - w / 2, y - h / 2, w, h, h / 2);

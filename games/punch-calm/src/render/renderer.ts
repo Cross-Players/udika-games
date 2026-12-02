@@ -38,6 +38,9 @@ export class Renderer {
   handsSource: (() => HandPoint[]) | null = null;
   /** Video camera để vẽ khung xem trước nhỏ ở góc */
   preview: HTMLVideoElement | null = null;
+  /** Ẩn khung xem trước nhỏ / con trỏ tay (dùng cho Né đòn vì video đã phủ toàn màn hình) */
+  hidePreview = false;
+  hideHands = false;
   private marks: Mark[] = [];
   /** Chế độ kỹ thuật viên: vẽ vùng mặt tính điểm, vùng PERFECT, điểm tác động và quỹ đạo cú đấm. KHÔNG bật cho người chơi. */
   debug = false;
@@ -49,6 +52,7 @@ export class Renderer {
   private banner: { text: string; sub: string; at: number } | null = null;
   /** Giao diện sự kiện đang dùng + ảnh đã giải mã sẵn (mã ảnh → ảnh) */
   private theme: Theme = defaultTheme();
+  private themeBgSig = JSON.stringify(defaultTheme().background);
   private images = new Map<string, HTMLImageElement>();
   /** Lớp nền vẽ sẵn (chỉ vẽ lại khi đổi kích thước / giao diện / bố cục hộp — không vẽ lại mỗi khung hình) */
   private bgCache: HTMLCanvasElement | null = null;
@@ -70,6 +74,7 @@ export class Renderer {
   /** Đổi giao diện. images phải chứa sẵn ảnh đã giải mã (theme/assets.preload). */
   setTheme(theme: Theme, images: Map<string, HTMLImageElement>): void {
     this.theme = theme;
+    this.themeBgSig = JSON.stringify(theme.background);
     this.images = images;
     this.bgKey = "";
   }
@@ -220,9 +225,9 @@ export class Renderer {
       if (this.debug) this.drawPerf();
       // MỘT lớp hiệu ứng: ở 5 trò mới, chữ trúng/điểm do FX Manager vẽ → ở đây chỉ vẽ dấu va chạm, không vẽ "BỐP!" / "+điểm"
       this.drawMarks(now, false);
-      this.drawPreview();
+      if (!this.hidePreview) this.drawPreview();
       this.gloves.draw(ctx, this.w, this.h, now);
-      if (this.handsSource) this.drawHands(this.handsSource(), now);
+      if (this.handsSource && !this.hideHands) this.drawHands(this.handsSource(), now);
       if (this.countdown !== null) this.drawCountdown(this.countdown);
       return;
     }
@@ -379,7 +384,7 @@ export class Renderer {
 
   /** Nền: lấy từ lớp vẽ sẵn; chỉ vẽ lại khi kích thước, giao diện hoặc vị trí hộp đổi */
   private drawBackground(boxes: BoxRect[]): void {
-    const key = `${this.w}x${this.h}|${JSON.stringify(this.theme.background)}|${boxes.map((b) => `${b.x | 0},${b.y | 0},${b.w | 0}`).join(";")}|${this.images.size}`;
+    const key = `${this.w}x${this.h}|${this.themeBgSig}|${boxes.map((b) => `${b.x | 0},${b.y | 0},${b.w | 0}`).join(";")}|${this.images.size}`;
     if (key !== this.bgKey || !this.bgCache) {
       this.bgKey = key;
       const dpr = this.canvas.width / Math.max(1, this.w);
@@ -1254,9 +1259,11 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
+const fittedCache = new Map<string, { lines: string[]; px: number }>();
+
 /**
  * Viết chữ vào giữa (0,0) cho vừa khung maxW × maxH: thu nhỏ cỡ chữ,
- * tên dài thì ngắt thành 2 dòng ở khoảng trắng.
+ * tên dài thì ngắt thành 2 dòng ở khoảng trắng. (Có cache để không gọi measureText lặp 60 fps.)
  */
 function fillFitted(
   ctx: CanvasRenderingContext2D,
@@ -1270,34 +1277,41 @@ function fillFitted(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const font = (px: number) => `${weight} ${px}px ${family}`;
-  const fits = (lines: string[], px: number) => {
-    ctx.font = font(px);
-    return lines.length * px * 1.15 <= maxH && lines.every((l) => ctx.measureText(l).width <= maxW);
-  };
-  const words = text.split(/\s+/);
-  const options: string[][] = [[text]];
-  if (words.length > 1) {
-    // cách ngắt 2 dòng cân nhất
-    let best: string[] = [];
-    let diff = Infinity;
-    for (let k = 1; k < words.length; k++) {
-      const a = words.slice(0, k).join(" ");
-      const b = words.slice(k).join(" ");
-      const d = Math.abs(a.length - b.length);
-      if (d < diff) [best, diff] = [[a, b], d];
+  const ckey = `${text}|${Math.round(maxW)}|${Math.round(maxH)}|${family}|${weight}|${Number.isFinite(maxPx) ? Math.round(maxPx) : 9999}`;
+  let cached = fittedCache.get(ckey);
+  if (!cached) {
+    if (fittedCache.size > 160) fittedCache.clear();
+    const fits = (lines: string[], px: number) => {
+      ctx.font = font(px);
+      return lines.length * px * 1.15 <= maxH && lines.every((l) => ctx.measureText(l).width <= maxW);
+    };
+    const words = text.split(/\s+/);
+    const options: string[][] = [[text]];
+    if (words.length > 1) {
+      // cách ngắt 2 dòng cân nhất
+      let best: string[] = [];
+      let diff = Infinity;
+      for (let k = 1; k < words.length; k++) {
+        const a = words.slice(0, k).join(" ");
+        const b = words.slice(k).join(" ");
+        const d = Math.abs(a.length - b.length);
+        if (d < diff) [best, diff] = [[a, b], d];
+      }
+      options.push(best);
     }
-    options.push(best);
+    let pick = options[0];
+    let px = 8;
+    for (const lines of options) {
+      let size = Math.floor(Math.min(maxPx, maxH / (lines.length * 1.15)));
+      while (size > 8 && !fits(lines, size)) size--;
+      if (size > px) [pick, px] = [lines, size];
+    }
+    cached = { lines: pick, px };
+    fittedCache.set(ckey, cached);
   }
-  let pick = options[0];
-  let px = 8;
-  for (const lines of options) {
-    let size = Math.floor(Math.min(maxPx, maxH / (lines.length * 1.15)));
-    while (size > 8 && !fits(lines, size)) size--;
-    if (size > px) [pick, px] = [lines, size];
-  }
-  ctx.font = font(px);
-  const lh = px * 1.15;
-  pick.forEach((l, k) => ctx.fillText(l, 0, (k - (pick.length - 1) / 2) * lh));
+  ctx.font = font(cached.px);
+  const lh = cached.px * 1.15;
+  cached.lines.forEach((l, k) => ctx.fillText(l, 0, (k - (cached.lines.length - 1) / 2) * lh));
 }
 
 /** Ngôi sao 5 cánh tâm (0,0), bán kính ngoài r */

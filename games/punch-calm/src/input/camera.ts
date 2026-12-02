@@ -60,7 +60,7 @@ async function openCameraInner(video: HTMLVideoElement, deviceId?: string): Prom
   let lastErr: unknown = null;
   for (const [id, c] of attempts) {
     try {
-      stream = await navigator.mediaDevices.getUserMedia(constraints(id, c));
+      stream = await withCameraTimeout(navigator.mediaDevices.getUserMedia(constraints(id, c)), 15_000);
       break;
     } catch (e) {
       lastErr = e;
@@ -88,12 +88,12 @@ async function openCameraInner(video: HTMLVideoElement, deviceId?: string): Prom
   video.autoplay = true;
   video.srcObject = stream;
   try {
-    await video.play();
+    await Promise.race([video.play(), new Promise<void>((_, rej) => setTimeout(() => rej(Object.assign(new Error("video.play timeout"), { name: "AbortError" })), 5000))]);
   } catch (e) {
     // WebView đôi khi từ chối play() lần đầu dù đã có quyền → thử lại MỘT lần sau khi có dữ liệu
     d.event("video_play_rejected", { name: (e as DOMException)?.name });
     await waitFor(() => video.readyState >= 1, 2000);
-    await video.play().catch(() => {});
+    await Promise.race([video.play(), new Promise<void>((r) => setTimeout(r, 3000))]).catch(() => {});
   }
   // chờ khung hình thật (có kích thước) trước khi cho AI chạy — không suy luận trên khung rỗng
   const ok = await waitFor(() => video.readyState >= 2 && video.videoWidth > 0, 5000);
@@ -107,6 +107,33 @@ async function openCameraInner(video: HTMLVideoElement, deviceId?: string): Prom
     opens: d.counts.cameraOpens,
   });
   return stream;
+}
+
+function withCameraTimeout(p: Promise<MediaStream>, ms: number): Promise<MediaStream> {
+  return new Promise<MediaStream>((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      settled = true;
+      reject(Object.assign(new Error("getUserMedia timeout"), { name: "AbortError" }));
+    }, ms);
+    p.then(
+      (s) => {
+        clearTimeout(timer);
+        if (settled) {
+          stopCamera(s); // đến trễ sau timeout → tắt ngay tránh rò đèn camera
+          return;
+        }
+        settled = true;
+        resolve(s);
+      },
+      (e) => {
+        clearTimeout(timer);
+        if (settled) return;
+        settled = true;
+        reject(e);
+      },
+    );
+  });
 }
 
 function waitFor(cond: () => boolean, ms: number): Promise<boolean> {

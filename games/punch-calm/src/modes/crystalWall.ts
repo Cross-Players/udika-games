@@ -510,15 +510,15 @@ export function drawWallFrame(c: CanvasRenderingContext2D, x: number, y: number,
     c.beginPath();
     c.roundRect(sx, y - pad * 1.4, pw, h + pad * 2.8, pw * 0.4);
     c.fill();
-    // dải đèn chạy dọc trụ
+    // dải đèn chạy dọc trụ (không dùng shadowBlur để tránh giảm fps trên Chrome)
     const pulse = 0.55 + 0.45 * Math.sin(now / 420 + sx);
     c.save();
+    c.fillStyle = accent;
     if (glow) {
-      c.shadowColor = accent;
-      c.shadowBlur = pw * 1.2;
+      c.globalAlpha = (0.18 + 0.14 * pulse);
+      c.fillRect(sx + pw * 0.12, y - pad, pw * 0.76, h + pad * 2);
     }
     c.globalAlpha = 0.6 + 0.4 * pulse;
-    c.fillStyle = accent;
     c.fillRect(sx + pw * 0.38, y - pad, pw * 0.24, h + pad * 2);
     c.restore();
   }

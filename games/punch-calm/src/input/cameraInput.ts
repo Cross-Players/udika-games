@@ -48,6 +48,10 @@ const MAX_DETECT_ERRORS = 3;
  * Chỉ tạo lại khi GPU hỏng (chuyển sang CPU).
  */
 const sharedTrackers = new Map<TrackingMode, Promise<FistTracker>>();
+/** Mốc thời gian tăng dần nghiêm ngặt dùng chung cho MediaPipe across các phiên CameraInput */
+let sharedLastDetectTs = 0;
+/** Khi trình duyệt tạm ngưng rVFC một lần trong phiên, giữ rAF cho các ván sau để không khựng 600 ms đầu ván */
+let preferRaf = false;
 /**
  * AI MODEL MANAGER (rc.8): mỗi chế độ nhận diện chỉ MỘT mô hình cho cả trang (khoá khởi tạo bằng lời hứa dùng chung);
  * đổi chế độ Pose ↔ Hand thì ĐÓNG mô hình kia trước khi tạo mô hình mới (mỗi mô hình MediaPipe là một vùng nhớ WASM riêng —
@@ -106,8 +110,6 @@ export class CameraInput implements InputSource {
   readonly detector = new PunchDetector();
   private cb: ((e: PunchEvent) => void) | null = null;
   private tracker: FistTracker | null = null;
-  /** Thời điểm truyền cho MediaPipe — phải tăng dần nghiêm ngặt */
-  private lastDetectTs = 0;
   private stream: MediaStream | null = null;
   private running = false;
   private lastVideoTime = -1;
@@ -168,7 +170,7 @@ export class CameraInput implements InputSource {
   constructor(
     readonly video: HTMLVideoElement,
     private readonly canvas: HTMLElement,
-    private readonly deviceId?: string,
+    readonly deviceId?: string,
     /** "pose" (mặc định, chạy được khi đeo găng) hoặc "hand" (tay trần, theo khớp ngón) */
     readonly mode: TrackingMode = "pose",
   ) {}
@@ -201,15 +203,32 @@ export class CameraInput implements InputSource {
     if (!this.stream || !this.streamAlive()) {
       this.onPhase?.("permission");
       await this.openStream();
+    } else {
+      if (this.video.srcObject !== this.stream) this.video.srcObject = this.stream;
+      if (this.video.paused) await this.video.play().catch(() => {});
     }
+    const startToken = this.streamToken;
     if (!this.tracker) {
       this.onPhase?.("model");
       this.tracker = await trackerP;
       breadcrumb(`hand tracker ready (${this.tracker.delegate}/${this.tracker.source})`);
     }
+    // nếu người chơi đã thoát về trang chủ / tắt camera trong lúc chờ tải model → dừng sạch, không bật lại camera
+    if (startToken !== this.streamToken || !this.streamAlive()) {
+      throw Object.assign(new Error("camera start cancelled"), { name: "AbortError" });
+    }
     this.onPhase?.("ready");
     this.warmup();
     this.running = true;
+    this.health = "ok";
+    this.block = null;
+    this.state = "INITIALIZING";
+    this.lastVideoTime = -1;
+    this.lastCurTime = -1;
+    this.slowSince = -1;
+    this.faultClearSince = -1;
+    this.useRaf = preferRaf;
+    this.rvfcWaitSince = 0;
     this.planner.reset();
     this.lastVideoFrameAt = this.lastInferAt = performance.now();
     this.beginScoring();
@@ -227,9 +246,17 @@ export class CameraInput implements InputSource {
     this.rvfcWaitSince = 0;
     this.lastInferStart = 0;
     this.lastInferDur = 0;
+    this.slowSince = -1;
+    this.faultClearSince = -1;
+    this.planner.reset();
     window.clearInterval(this.watchdog);
     this.watchdog = 0;
+    window.clearInterval(this.qTimer);
+    this.qTimer = 0;
     this.lock.release(); // hết lượt: xoá dữ liệu theo dõi của người chơi cũ
+    this.state = "INITIALIZING";
+    this.emitHealth("ok");
+    this.setBlock(null);
   }
 
   /**
@@ -240,13 +267,16 @@ export class CameraInput implements InputSource {
     if (!this.tracker || !this.stream || !this.streamAlive()) {
       this.onPhase?.("permission");
       if (!this.stream || !this.streamAlive()) await this.openStream();
+      const startToken = this.streamToken;
       this.onPhase?.("model");
       this.tracker ??= await getTracker(this.mode);
+      if (startToken !== this.streamToken || !this.streamAlive()) return;
       this.onPhase?.("ready");
     }
     this.warmup();
     this.running = true;
     this.scoring = false;
+    this.useRaf = preferRaf;
     this.lastVideoFrameAt = this.lastInferAt = performance.now();
     this.lock.release();
     const st = loadStation();
@@ -266,9 +296,9 @@ export class CameraInput implements InputSource {
     d.phase("AI_WARMUP");
     const t0 = performance.now();
     try {
-      this.lastDetectTs = Math.max(performance.now(), this.lastDetectTs + 1);
-      if (this.tracker.detectBodies) this.tracker.detectBodies(this.video, this.lastDetectTs);
-      else this.tracker.detectFists(this.video, this.lastDetectTs);
+      sharedLastDetectTs = Math.max(performance.now(), sharedLastDetectTs + 1);
+      if (this.tracker.detectBodies) this.tracker.detectBodies(this.video, sharedLastDetectTs);
+      else this.tracker.detectFists(this.video, sharedLastDetectTs);
     } catch (e) {
       d.event("warmup_failed", { msg: String((e as Error)?.message ?? e).slice(0, 200) });
     }
@@ -359,7 +389,7 @@ export class CameraInput implements InputSource {
         if (now - this.handsMissingSince >= HANDS_HOLD_MS) want = { reason: "no-hands" };
       } else this.handsMissingSince = -1;
     }
-    if (!want && this.quality.bad) want = { reason: "quality", issues: this.quality.last.issues };
+    if (!want && this.strictStation && this.quality.bad) want = { reason: "quality", issues: this.quality.last.issues };
     if (want) {
       this.okSince = -1;
       this.setBlock(want);
@@ -372,7 +402,8 @@ export class CameraInput implements InputSource {
   /** Lấy mẫu chất lượng hình 2 lần/giây trên ảnh 160×90 — tách khỏi đường xử lý cú đấm */
   private sampleQuality = (): void => {
     const v = this.video;
-    if (!this.running || v.readyState < 2 || document.hidden) return;
+    // chơi web thường đang trong ván: bỏ qua getImageData để tránh ép GPU→CPU readback giữa luồng render & MediaPipe
+    if (!this.running || v.readyState < 2 || document.hidden || (!this.strictStation && this.scoring)) return;
     try {
       const w = 160;
       const h = 90;
@@ -507,7 +538,8 @@ export class CameraInput implements InputSource {
     // ân hạn cho chuỗi mới: chưa xử lý khung nào không có nghĩa là AI chậm
     this.lastInferStart = 0;
     this.lastInferAt = Math.max(this.lastInferAt, performance.now());
-    this.tick(id);
+    // hẹn sang khung kế tiếp thay vì chạy đồng bộ ngay trong setInterval(check) (tránh block luồng chính)
+    requestAnimationFrame(() => this.tick(id));
   }
 
   private setState(next: CameraState): void {
@@ -599,6 +631,7 @@ export class CameraInput implements InputSource {
     if (!this.useRaf && this.rvfcWaitSince > 0 && now - this.rvfcWaitSince >= 600 && now - this.lastVideoFrameAt < HEALTH.FRESH_MS && !this.switchingCpu && this.tracker) {
       const waitMs = Math.round(now - this.rvfcWaitSince);
       this.useRaf = true;
+      preferRaf = true;
       this.rvfcWaitSince = 0;
       diag().event("rvfc_fallback_raf", { waitMs });
       this.startChain();
@@ -720,13 +753,15 @@ export class CameraInput implements InputSource {
     breadcrumb(`switching hand tracker to CPU (${reason})`);
     void (async () => {
       try {
-        const { createTracker } = await import("./handTracker");
+        const { createTracker, withTimeout, MODEL_TIMEOUT_MS } = await import("./handTracker");
         diag().event("ai_switch_cpu", { reason, errors: this.detectErrors });
+        // xoá khỏi bộ nhớ đệm dùng chung TRƯỚC khi đóng GPU tracker (tránh ván sau lấy phải tracker đã đóng)
+        sharedTrackers.delete(this.mode);
         // giải phóng mô hình GPU TRƯỚC khi tạo mô hình CPU — không giữ hai backend cùng lúc
         this.tracker?.close();
         this.tracker = null;
         diag().counts.modelsClosed++;
-        const next = await createTracker(this.mode, true);
+        const next = await withTimeout(createTracker(this.mode, true), MODEL_TIMEOUT_MS, t("cam.modelSlow"));
         diag().counts.modelsCreated++;
         this.tracker = next;
         sharedTrackers.set(this.mode, Promise.resolve(next));
@@ -746,9 +781,9 @@ export class CameraInput implements InputSource {
     if (!this.scoring && this.frameCount++ % 3 !== 0) return;
     const W = this.canvas.clientWidth;
     const H = this.canvas.clientHeight;
-    // MediaPipe cần mốc thời gian tăng dần nghiêm ngặt
-    const ts = Math.max(performance.now(), this.lastDetectTs + 1);
-    this.lastDetectTs = ts;
+    // MediaPipe cần mốc thời gian tăng dần nghiêm ngặt (dùng chung cho model dùng lại)
+    const ts = Math.max(performance.now(), sharedLastDetectTs + 1);
+    sharedLastDetectTs = ts;
     // nắm tay đã lật gương (x như người chơi thấy)
     let fists: { side: "left" | "right"; x: number; y: number; size: number }[] = [];
     const tr = this.tracker!;

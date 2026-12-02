@@ -1,4 +1,5 @@
 import { t as tr } from "../i18n";
+import { maxDpr } from "../perf/runtime";
 import { UI_FONT } from "../ui/fonts";
 import type { GameModeKey } from "../challenge/schema";
 import { BaseMode } from "./base";
@@ -50,6 +51,10 @@ export class BossFightMode extends BaseMode implements ModeEngine {
   private trailHp = 1;
   private trailHoldUntil = 0;
   private lastDraw = 0;
+  private mechCache: HTMLCanvasElement | null = null;
+  private mechKey = "";
+  private hpLabelKey = "";
+  private hpLabelText = "";
 
   protected onStart(now: number): void {
     this.phase = 0;
@@ -397,8 +402,14 @@ export class BossFightMode extends BaseMode implements ModeEngine {
     c.font = `900 ${fs}px ${UI_FONT}`;
     c.textAlign = "left";
     c.textBaseline = "bottom";
-    let txt = label;
-    while (c.measureText(txt).width > w * 0.95 && txt.length > 4) txt = txt.slice(0, -2) + "…";
+    const lkey = `${label}|${fs}|${Math.round(w)}`;
+    if (lkey !== this.hpLabelKey) {
+      let s = label;
+      while (c.measureText(s).width > w * 0.95 && s.length > 4) s = s.slice(0, -2) + "…";
+      this.hpLabelKey = lkey;
+      this.hpLabelText = s;
+    }
+    const txt = this.hpLabelText;
     c.lineWidth = Math.max(3, fs * 0.18);
     c.strokeStyle = "rgba(11,10,31,.9)";
     const dep = Math.max(2, Math.round(fs * 0.08));
@@ -478,39 +489,33 @@ export class BossFightMode extends BaseMode implements ModeEngine {
     c.restore();
   }
 
-  /**
-   * Boss mặc định: robot-quái vật giáp xanh bạc — sừng, mắt đỏ, hàm răng, lõi ngực phát sáng, tay vuốt.
-   * Phong cách 3D: chiếu sáng theo khối, phản quang kim loại, ánh viền, bóng đổ giữa các khối.
-   * Vẽ hoàn toàn bằng canvas (không ảnh người thật). Nứt giáp dần ở 75/50/25 % HP.
-   */
-  private drawMech(c: CanvasRenderingContext2D, x: number, y: number, R: number, core: string, now: number, face: "normal" | "hit" | "weak", ratio: number, breathe: number): void {
+  /** Vẽ phần thân giáp tĩnh của Boss vào canvas đệm (1 lần cho mỗi kích thước / mức nứt) */
+  private paintMechBody(c: CanvasRenderingContext2D, x: number, y: number, R: number, level: number): void {
     const STEEL: [string, string, string] = ["#F2F6FC", "#9AAAC2", "#2C3B58"];
     const DARK: [string, string, string] = ["#C9D3E2", "#5E6F8C", "#1A2438"];
     const BLUE: [string, string, string] = ["#7FA6FF", "#2F5BD3", "#0E1D55"];
     const IVORY: [string, string, string] = ["#FFFFFF", "#D8E1EE", "#7D8AA3"];
     const rim = GAME_TONE.boss.light;
-    const reduce = this.fx.reduce;
     c.lineJoin = "round";
     c.lineCap = "round";
     // ---- tay (phía sau thân) ----
     for (const sd of [-1, 1]) {
-      const sw = (reduce ? 0 : Math.sin(now / 600 + sd)) * R * 0.03;
       const arm = new Path2D();
       arm.moveTo(x + sd * R * 0.62, y - R * 0.14);
-      arm.quadraticCurveTo(x + sd * R * 1.1, y + R * 0.08, x + sd * R * 1.0, y + R * 0.52 + sw);
-      arm.lineTo(x + sd * R * 0.74, y + R * 0.5 + sw);
+      arm.quadraticCurveTo(x + sd * R * 1.1, y + R * 0.08, x + sd * R * 1.0, y + R * 0.52);
+      arm.lineTo(x + sd * R * 0.74, y + R * 0.5);
       arm.quadraticCurveTo(x + sd * R * 0.82, y + R * 0.2, x + sd * R * 0.5, y + R * 0.1);
       arm.closePath();
       this.lit(c, arm, [Math.min(x + sd * R * 0.5, x + sd * R * 1.1), y - R * 0.14, R * 0.6, R * 0.7], sd < 0 ? STEEL : DARK, rim, R);
       // khớp khuỷu
       const ex = x + sd * R * 0.93;
-      const ey = y + R * 0.3 + sw * 0.5;
+      const ey = y + R * 0.3;
       const elbow = new Path2D();
       elbow.arc(ex, ey, R * 0.075, 0, Math.PI * 2);
       this.lit(c, elbow, [ex - R * 0.075, ey - R * 0.075, R * 0.15, R * 0.15], DARK, rim, R, 0.8);
       // bàn tay vuốt (khối cầu)
       const hx = x + sd * R * 0.88;
-      const hy = y + R * 0.6 + sw;
+      const hy = y + R * 0.6;
       const hand = new Path2D();
       hand.ellipse(hx, hy, R * 0.18, R * 0.14, 0, 0, Math.PI * 2);
       this.lit(c, hand, [hx - R * 0.18, hy - R * 0.14, R * 0.36, R * 0.28], BLUE, rim, R, 0.7);
@@ -560,37 +565,12 @@ export class BossFightMode extends BaseMode implements ModeEngine {
     belly.quadraticCurveTo(x - R * 0.2, y + R * 0.72, x - R * 0.3, y + R * 0.4);
     belly.closePath();
     this.lit(c, belly, [x - R * 0.3, y + R * 0.34, R * 0.6, R * 0.46], BLUE, rim, R, 0.7);
-    // lõi ngực: hốc kim loại + mái vòm kính phát sáng (màu giai đoạn), thở theo nhịp
+    // hốc kim loại lõi ngực
     const cy0 = y + R * 0.08;
-    const coreR = R * (0.15 + breathe * 0.008);
+    const sockR = R * 0.15 * 1.38;
     const socket = new Path2D();
-    socket.arc(x, cy0, coreR * 1.38, 0, Math.PI * 2);
-    this.lit(c, socket, [x - coreR * 1.38, cy0 - coreR * 1.38, coreR * 2.76, coreR * 2.76], DARK, rim, R, 0.5);
-    const glow = c.createRadialGradient(x, cy0, 0, x, cy0, coreR * 3);
-    glow.addColorStop(0, shade(core, 0.4));
-    glow.addColorStop(0.35, core);
-    glow.addColorStop(1, "rgba(0,0,0,0)");
-    c.save();
-    c.globalCompositeOperation = "lighter";
-    c.globalAlpha = 0.55 + (reduce ? 0 : 0.15 * Math.sin(now / 260));
-    c.fillStyle = glow;
-    c.beginPath();
-    c.arc(x, cy0, coreR * 3, 0, Math.PI * 2);
-    c.fill();
-    c.restore();
-    const dome = c.createRadialGradient(x - coreR * 0.35, cy0 - coreR * 0.4, coreR * 0.05, x, cy0, coreR);
-    dome.addColorStop(0, "#FFFFFF");
-    dome.addColorStop(0.3, shade(core, 0.5));
-    dome.addColorStop(0.8, core);
-    dome.addColorStop(1, shade(core, -0.5));
-    c.fillStyle = dome;
-    c.beginPath();
-    c.arc(x, cy0, coreR, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = "rgba(255,255,255,.85)";
-    c.beginPath();
-    c.ellipse(x - coreR * 0.38, cy0 - coreR * 0.45, coreR * 0.28, coreR * 0.14, -0.6, 0, Math.PI * 2);
-    c.fill();
+    socket.arc(x, cy0, sockR, 0, Math.PI * 2);
+    this.lit(c, socket, [x - sockR, cy0 - sockR, sockR * 2, sockR * 2], DARK, rim, R, 0.5);
     // ---- giáp vai (khối cong) + gai ----
     for (const sd of [-1, 1]) {
       this.ao(c, x + sd * R * 0.6, y + R * 0.06, R * 0.32, R * 0.12, 0.45);
@@ -642,64 +622,7 @@ export class BossFightMode extends BaseMode implements ModeEngine {
       p.lineTo(x, hy + R * 0.01);
       p.lineTo(x + R * 0.31, hy - R * 0.1);
     });
-    // mắt đỏ phát sáng — 3 trạng thái: bình thường (xếch) · bị đánh (nheo) · sắp gục (chập chờn)
-    const flicker = face === "weak" && !reduce && Math.sin(now / 55) > 0.4 ? 0.35 : 1;
-    const eyeH = face === "hit" ? R * 0.016 : R * 0.055;
-    for (const sd of [-1, 1]) {
-      const ex = x + sd * R * 0.15;
-      const ey = hy + R * 0.02;
-      c.save();
-      c.globalCompositeOperation = "lighter";
-      const eg = c.createRadialGradient(ex, ey, 0, ex, ey, R * 0.16);
-      eg.addColorStop(0, `rgba(255,60,60,${0.7 * flicker})`);
-      eg.addColorStop(1, "rgba(255,0,0,0)");
-      c.fillStyle = eg;
-      c.beginPath();
-      c.arc(ex, ey, R * 0.16, 0, Math.PI * 2);
-      c.fill();
-      c.restore();
-      c.beginPath();
-      c.moveTo(ex - sd * R * 0.1, ey - eyeH * 0.15);
-      c.lineTo(ex + sd * R * 0.09, ey - eyeH - (face === "normal" ? R * 0.02 : 0));
-      c.lineTo(ex + sd * R * 0.07, ey + eyeH * 0.55);
-      c.closePath();
-      const ef = c.createLinearGradient(0, ey - eyeH, 0, ey + eyeH);
-      ef.addColorStop(0, `rgba(255,230,220,${flicker})`);
-      ef.addColorStop(0.5, `rgba(255,${face === "weak" ? 110 : 50},40,${flicker})`);
-      ef.addColorStop(1, `rgba(150,0,10,${flicker})`);
-      c.fillStyle = ef;
-      c.fill();
-    }
-    // hàm răng — mở to khi bị đánh, há yếu khi sắp gục
-    const open = face === "hit" ? R * 0.11 : face === "weak" ? R * 0.07 : R * 0.035 + (reduce ? 0 : Math.max(0, breathe) * R * 0.01);
-    const my = hy + R * 0.19;
-    const mw = R * 0.17;
-    const mouth = c.createLinearGradient(0, my - open / 2, 0, my + open / 2);
-    mouth.addColorStop(0, "#12020A");
-    mouth.addColorStop(1, "#5A0F1E");
-    c.fillStyle = mouth;
-    roundRect(c, x - mw, my - open / 2, mw * 2, open, R * 0.015);
-    c.fill();
-    const teeth = 6;
-    for (let i = 0; i < teeth; i++) {
-      const tx = x - mw + (i + 0.5) * ((mw * 2) / teeth);
-      const tw = (mw * 2) / teeth / 2;
-      for (const up of [1, -1]) {
-        const edge = my - (up * open) / 2;
-        const tp = new Path2D();
-        tp.moveTo(tx - tw, edge);
-        tp.lineTo(tx, edge + up * R * 0.05);
-        tp.lineTo(tx + tw, edge);
-        tp.closePath();
-        const tg = c.createLinearGradient(tx - tw, 0, tx + tw, 0);
-        tg.addColorStop(0, "#FFFFFF");
-        tg.addColorStop(1, "#9AA6BC");
-        c.fillStyle = tg;
-        c.fill(tp);
-      }
-    }
-    // ---- nứt giáp dần theo HP (75 / 50 / 25 %) — vết nứt khắc sâu: tối + mép sáng ----
-    const level = ratio <= 0.25 ? 3 : ratio <= 0.5 ? 2 : ratio <= 0.75 ? 1 : 0;
+    // ---- nứt giáp theo mức HP (75 / 50 / 25 %) ----
     if (level > 0) {
       const CR: [number, number, number, number, number, number][] = [
         [-0.22, -0.84, -0.12, -0.72, -0.17, -0.6],
@@ -725,26 +648,136 @@ export class BossFightMode extends BaseMode implements ModeEngine {
         c.stroke(p);
         c.restore();
       }
-      // khói mỏng bốc lên từ vết nứt (HP ≤ 50%) — vẽ thủ tục, không tạo hạt mới
-      if (level >= 2 && !reduce) {
-        c.save();
-        for (let i = 0; i < 4; i++) {
-          const ph = ((now / 1400 + i / 4) % 1 + 1) % 1;
-          const [sx, sy] = i % 2 ? [0.3, 0.05] : [-0.2, -0.65];
-          c.globalAlpha = 0.28 * (1 - ph);
-          c.fillStyle = "#9aa3b5";
-          c.beginPath();
-          c.arc(x + (sx + Math.sin(ph * 6 + i) * 0.04) * R, y + (sy - ph * 0.5) * R, R * (0.05 + ph * 0.12), 0, Math.PI * 2);
-          c.fill();
+    }
+  }
+
+  /**
+   * Boss mặc định: robot-quái vật giáp xanh bạc — sừng, mắt đỏ, hàm răng, lõi ngực phát sáng, tay vuốt.
+   * Phần giáp tĩnh (22 khối 3D lit/clip/gradient) được đệm vào offscreen canvas → mỗi khung chỉ 1 lệnh drawImage +
+   * vẽ động lõi ngực, mắt, hàm răng và khói/tia điện (không shadowBlur).
+   */
+  private drawMech(c: CanvasRenderingContext2D, x: number, y: number, R: number, core: string, now: number, face: "normal" | "hit" | "weak", ratio: number, breathe: number): void {
+    const reduce = this.fx.reduce;
+    const level = ratio <= 0.25 ? 3 : ratio <= 0.5 ? 2 : ratio <= 0.75 ? 1 : 0;
+    const dpr = maxDpr();
+    const rq = Math.max(16, Math.round(R));
+    const cw = Math.ceil(rq * 2.5);
+    const ch = Math.ceil(rq * 2.45);
+    const ox = cw * 0.5;
+    const oy = rq * 1.35;
+    const key = `${rq}|${level}|${dpr}`;
+    if (typeof document !== "undefined") {
+      if (key !== this.mechKey || !this.mechCache) {
+        this.mechKey = key;
+        const cv = this.mechCache ?? document.createElement("canvas");
+        cv.width = Math.max(1, Math.round(cw * dpr));
+        cv.height = Math.max(1, Math.round(ch * dpr));
+        const g = cv.getContext("2d");
+        if (g) {
+          g.setTransform(dpr, 0, 0, dpr, 0, 0);
+          g.clearRect(0, 0, cw, ch);
+          this.paintMechBody(g, ox, oy, rq, level);
         }
-        c.restore();
+        this.mechCache = cv;
       }
-      if (level >= 2 && !reduce && Math.sin(now / 40) > (level === 3 ? 0.7 : 0.93)) {
+      c.drawImage(this.mechCache, x - ox * (R / rq), y - oy * (R / rq), cw * (R / rq), ch * (R / rq));
+    } else {
+      this.paintMechBody(c, x, y, R, level);
+    }
+
+    // ---- lõi ngực phát sáng (động theo nhịp thở) ----
+    const cy0 = y + R * 0.08;
+    const coreR = R * (0.15 + breathe * 0.008);
+    const glow = c.createRadialGradient(x, cy0, 0, x, cy0, coreR * 3);
+    glow.addColorStop(0, shade(core, 0.4));
+    glow.addColorStop(0.35, core);
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = 0.55 + (reduce ? 0 : 0.15 * Math.sin(now / 260));
+    c.fillStyle = glow;
+    c.beginPath();
+    c.arc(x, cy0, coreR * 3, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+    const dome = c.createRadialGradient(x - coreR * 0.35, cy0 - coreR * 0.4, coreR * 0.05, x, cy0, coreR);
+    dome.addColorStop(0, "#FFFFFF");
+    dome.addColorStop(0.3, shade(core, 0.5));
+    dome.addColorStop(0.8, core);
+    dome.addColorStop(1, shade(core, -0.5));
+    c.fillStyle = dome;
+    c.beginPath();
+    c.arc(x, cy0, coreR, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "rgba(255,255,255,.85)";
+    c.beginPath();
+    c.ellipse(x - coreR * 0.38, cy0 - coreR * 0.45, coreR * 0.28, coreR * 0.14, -0.6, 0, Math.PI * 2);
+    c.fill();
+
+    // ---- mắt đỏ phát sáng ----
+    const hy = y - R * 0.6;
+    const flicker = face === "weak" && !reduce && Math.sin(now / 55) > 0.4 ? 0.35 : 1;
+    const eyeH = face === "hit" ? R * 0.016 : R * 0.055;
+    for (const sd of [-1, 1]) {
+      const ex = x + sd * R * 0.15;
+      const ey = hy + R * 0.02;
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      const eg = c.createRadialGradient(ex, ey, 0, ex, ey, R * 0.16);
+      eg.addColorStop(0, `rgba(255,60,60,${0.7 * flicker})`);
+      eg.addColorStop(1, "rgba(255,0,0,0)");
+      c.fillStyle = eg;
+      c.beginPath();
+      c.arc(ex, ey, R * 0.16, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+      c.beginPath();
+      c.moveTo(ex - sd * R * 0.1, ey - eyeH * 0.15);
+      c.lineTo(ex + sd * R * 0.09, ey - eyeH - (face === "normal" ? R * 0.02 : 0));
+      c.lineTo(ex + sd * R * 0.07, ey + eyeH * 0.55);
+      c.closePath();
+      c.fillStyle = `rgba(255,${face === "weak" ? 110 : 60},50,${flicker})`;
+      c.fill();
+    }
+
+    // ---- hàm răng (gộp 1 đường vẽ thay vì 12 Path2D + 12 gradient mỗi khung) ----
+    const open = face === "hit" ? R * 0.11 : face === "weak" ? R * 0.07 : R * 0.035 + (reduce ? 0 : Math.max(0, breathe) * R * 0.01);
+    const my = hy + R * 0.19;
+    const mw = R * 0.17;
+    c.fillStyle = "#2A0614";
+    roundRect(c, x - mw, my - open / 2, mw * 2, open, R * 0.015);
+    c.fill();
+    const teeth = 6;
+    c.beginPath();
+    for (let i = 0; i < teeth; i++) {
+      const tx = x - mw + (i + 0.5) * ((mw * 2) / teeth);
+      const tw = (mw * 2) / teeth / 2;
+      for (const up of [1, -1]) {
+        const edge = my - (up * open) / 2;
+        c.moveTo(tx - tw, edge);
+        c.lineTo(tx, edge + up * R * 0.05);
+        c.lineTo(tx + tw, edge);
+        c.closePath();
+      }
+    }
+    c.fillStyle = "#DCE5F2";
+    c.fill();
+
+    // ---- khói & tia điện khi HP ≤ 50% (không shadowBlur) ----
+    if (level >= 2 && !reduce) {
+      c.save();
+      for (let i = 0; i < 4; i++) {
+        const ph = ((now / 1400 + i / 4) % 1 + 1) % 1;
+        const [sx, sy] = i % 2 ? [0.3, 0.05] : [-0.2, -0.65];
+        c.globalAlpha = 0.28 * (1 - ph);
+        c.fillStyle = "#9aa3b5";
+        c.beginPath();
+        c.arc(x + (sx + Math.sin(ph * 6 + i) * 0.04) * R, y + (sy - ph * 0.5) * R, R * (0.05 + ph * 0.12), 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+      if (Math.sin(now / 40) > (level === 3 ? 0.7 : 0.93)) {
         c.save();
-        c.shadowColor = "#7DD3FC";
-        c.shadowBlur = R * 0.08;
-        c.strokeStyle = "#CFF5FF";
-        c.lineWidth = Math.max(1.5, R * 0.015);
         const sx = x + R * 0.3;
         const sy = y + R * 0.05;
         c.beginPath();
@@ -752,6 +785,11 @@ export class BossFightMode extends BaseMode implements ModeEngine {
         c.lineTo(sx + R * 0.06, sy - R * 0.05);
         c.lineTo(sx + R * 0.02, sy - R * 0.08);
         c.lineTo(sx + R * 0.1, sy - R * 0.14);
+        c.strokeStyle = "rgba(125,211,252,.45)";
+        c.lineWidth = Math.max(4, R * 0.04);
+        c.stroke();
+        c.strokeStyle = "#CFF5FF";
+        c.lineWidth = Math.max(1.5, R * 0.015);
         c.stroke();
         c.restore();
       }

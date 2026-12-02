@@ -24,7 +24,7 @@ export const HEAVY: ReadonlySet<Phase> = new Set(["CAMERA_READY", "MODEL_LOADING
 const LOG_KEY = "pc.diag.log";
 const SES_KEY = "pc.diag.session";
 const CRASH_KEY = "pc.diag.crashes";
-const MAX_ENTRIES = 400;
+const MAX_ENTRIES = 250;
 const MAX_BYTES = 120_000;
 /** Sự cố cách đây lâu hơn chừng này không còn ảnh hưởng tới cấu hình */
 const CRASH_WINDOW_MS = 30 * 60_000;
@@ -227,7 +227,12 @@ export class Diag {
 
   private scheduleFlush(): void {
     if (this.flushTimer) return;
-    this.flushTimer = setTimeout(() => this.flush(), 1500);
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null;
+      const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+      if (ric) ric(() => this.flush(), { timeout: 2000 });
+      else this.flush();
+    }, 5000);
   }
 
   flush(): void {

@@ -1,6 +1,5 @@
 import { UI_FONT } from "../ui/fonts";
 import { DISPLAY_FONT, EASE, TYPE } from "../ui/tokens";
-import { QUALITY_SPEC, quality } from "../render/quality";
 
 /**
  * FX MANAGER — MỘT module hiệu ứng duy nhất cho mọi chế độ mới. Các chế độ KHÔNG tự vẽ hiệu ứng riêng.
@@ -513,21 +512,16 @@ export class Fx {
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.lineJoin = "round";
-    // chữ 3D: khối đùn (extrude) xuống dưới + viền tối + mặt chữ chuyển sắc có dải bóng
-    const depth = Math.max(3, Math.round(size * 0.09));
+    // chữ 3D: khối đùn (extrude) nhẹ tối đa 3 lớp + viền tối + mặt chữ chuyển sắc (không shadowBlur để tránh khựng khung)
+    const depth = Math.min(3, Math.max(2, Math.round(size * 0.06)));
     c.lineWidth = size * 0.12;
     c.strokeStyle = "rgba(11,10,31,.92)";
     for (let d = depth; d >= 1; d--) {
       c.fillStyle = shade(a.color, -0.45 - (d / depth) * 0.25);
-      c.strokeText(a.text, 0, d);
-      c.fillText(a.text, 0, d);
+      c.strokeText(a.text, 0, d * 1.6);
+      c.fillText(a.text, 0, d * 1.6);
     }
     c.strokeText(a.text, 0, 0);
-    const useGlow = !this.reduce && !this.simple && QUALITY_SPEC[quality()].shadow;
-    if (useGlow) {
-      c.shadowColor = a.color;
-      c.shadowBlur = Math.min(14, size * (0.16 + a.level * 0.05));
-    }
     const face = c.createLinearGradient(0, -size * 0.5, 0, size * 0.5);
     face.addColorStop(0, shade(a.color, 0.55));
     face.addColorStop(0.48, shade(a.color, 0.15));
@@ -535,17 +529,15 @@ export class Fx {
     face.addColorStop(1, shade(a.color, -0.2));
     c.fillStyle = face;
     c.fillText(a.text, 0, 0);
-    c.shadowBlur = 0;
     if (a.sub) {
-      c.shadowBlur = 0;
       let ss = TYPE.h2(w, h);
       c.font = `800 ${Math.round(ss)}px ${UI_FONT}`;
-      const sw = c.measureText(a.sub).width + ss * 1.2;
-      if (sw > z.w * 0.9) {
-        ss *= (z.w * 0.9) / sw;
+      let tw = c.measureText(a.sub).width + ss * 1.2;
+      if (tw > z.w * 0.9) {
+        ss *= (z.w * 0.9) / tw;
         c.font = `800 ${Math.round(ss)}px ${UI_FONT}`;
+        tw = z.w * 0.9;
       }
-      const tw = c.measureText(a.sub).width + ss * 1.2;
       const y = size * 0.78;
       c.fillStyle = "rgba(11,10,31,.8)";
       roundRect(c, -tw / 2, y - ss * 0.75, tw, ss * 1.5, ss * 0.75);

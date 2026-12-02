@@ -747,20 +747,21 @@ export function printOn(c: C, text: string, cx: number, cy: number, boxW: number
   const fit = fitText(c, text, boxW, boxH, weight, ink.maxPx ?? Math.max(10, boxH * 0.6), ink.minPx ?? 9, ink.maxLines ?? 3);
   const dpr = maxDpr();
   const sw = ink.strokeW ?? 1;
-  const key = `${text}|${fit.px}|${fit.lines.length}|${ink.fill ?? "#fff"}|${ink.stroke}|${weight}|${Math.round(boxW)}|${dpr}|${sw}`;
+  const cq = curve > 0.01 ? Math.round(curve * 100) : 0;
+  const key = `${text}|${fit.px}|${fit.lines.length}|${ink.fill ?? "#fff"}|${ink.stroke}|${weight}|${Math.round(boxW)}|${dpr}|${sw}|c${cq}`;
   let cv = printCache.get(key);
   if (!cv) {
     if (printCache.size > 160) printCache.clear();
-    cv = document.createElement("canvas");
+    const flat = document.createElement("canvas");
     const px = fit.px;
     const pad = Math.ceil(px * 0.25);
-    const g0 = cv.getContext("2d")!;
+    const g0 = flat.getContext("2d")!;
     g0.font = `${weight} ${px}px ${UI_FONT}`;
     const tw = Math.ceil(Math.max(...fit.lines.map((l) => g0.measureText(l).width))) + pad * 2;
     const th = Math.ceil(fit.lines.length * px * 1.08) + pad * 2;
-    cv.width = Math.max(1, Math.round(tw * dpr));
-    cv.height = Math.max(1, Math.round(th * dpr));
-    const g = cv.getContext("2d")!;
+    flat.width = Math.max(1, Math.round(tw * dpr));
+    flat.height = Math.max(1, Math.round(th * dpr));
+    const g = flat.getContext("2d")!;
     g.scale(dpr, dpr);
     g.font = `${weight} ${px}px ${UI_FONT}`;
     g.textAlign = "center";
@@ -778,33 +779,46 @@ export function printOn(c: C, text: string, cx: number, cy: number, boxW: number
       g.fillStyle = ink.fill ?? "#ffffff";
       g.fillText(l, tw / 2, y);
     });
-    (cv as HTMLCanvasElement & { lw?: number; lh?: number }).lw = tw;
-    (cv as HTMLCanvasElement & { lw?: number; lh?: number }).lh = th;
+    if (cq > 0) {
+      // uốn theo mặt trụ MỘT LẦN vào canvas đệm → mỗi khung chỉ còn 1 lệnh drawImage (thay vì 28 lát/bao)
+      const curved = document.createElement("canvas");
+      const extraH = Math.ceil(th * 0.14);
+      const cw = tw + 2;
+      const ch = th + extraH;
+      curved.width = Math.max(1, Math.round(cw * dpr));
+      curved.height = Math.max(1, Math.round(ch * dpr));
+      const cg = curved.getContext("2d")!;
+      cg.scale(dpr, dpr);
+      const N = 24;
+      const theta = Math.min(1.25, (cq / 100) * 1.3);
+      const half = tw / 2;
+      const midX = cw / 2;
+      for (let i = 0; i < N; i++) {
+        const u0 = i / N;
+        const u1 = (i + 1) / N;
+        const a0 = (u0 - 0.5) * 2 * theta;
+        const a1 = (u1 - 0.5) * 2 * theta;
+        const x0 = (half * Math.sin(a0)) / Math.sin(theta);
+        const x1 = (half * Math.sin(a1)) / Math.sin(theta);
+        const am = (a0 + a1) / 2;
+        const dy = (1 - Math.cos(am)) * th * 0.1;
+        cg.globalAlpha = 0.75 + 0.25 * Math.cos(am);
+        cg.drawImage(flat, u0 * flat.width, 0, (u1 - u0) * flat.width + 0.5, flat.height, midX + x0, dy, x1 - x0 + 0.6, th);
+      }
+      (curved as HTMLCanvasElement & { lw?: number; lh?: number; yOff?: number }).lw = cw;
+      (curved as HTMLCanvasElement & { lw?: number; lh?: number; yOff?: number }).lh = ch;
+      (curved as HTMLCanvasElement & { lw?: number; lh?: number; yOff?: number }).yOff = extraH / 2;
+      cv = curved;
+    } else {
+      (flat as HTMLCanvasElement & { lw?: number; lh?: number }).lw = tw;
+      (flat as HTMLCanvasElement & { lw?: number; lh?: number }).lh = th;
+      cv = flat;
+    }
     printCache.set(key, cv);
   }
-  const lw = (cv as HTMLCanvasElement & { lw?: number }).lw ?? cv.width / dpr;
-  const lh = (cv as HTMLCanvasElement & { lh?: number }).lh ?? cv.height / dpr;
-  if (curve <= 0.01) {
-    c.drawImage(cv, cx - lw / 2, cy - lh / 2, lw, lh);
-    return;
-  }
-  // uốn theo mặt trụ: chia dải dọc, chiếu x' = R·sin(θ); dải ở mép bị nén lại + tối nhẹ
-  const N = 28;
-  const th = Math.min(1.25, curve * 1.3);
-  const half = lw / 2;
-  const a0Alpha = c.globalAlpha;
-  for (let i = 0; i < N; i++) {
-    const u0 = i / N;
-    const u1 = (i + 1) / N;
-    const a0 = (u0 - 0.5) * 2 * th;
-    const a1 = (u1 - 0.5) * 2 * th;
-    const x0 = (half * Math.sin(a0)) / Math.sin(th);
-    const x1 = (half * Math.sin(a1)) / Math.sin(th);
-    // mép trụ: hơi thấp xuống (phối cảnh) + mờ dần
-    const am = (a0 + a1) / 2;
-    const dy = (1 - Math.cos(am)) * lh * 0.1;
-    c.globalAlpha = a0Alpha * (0.75 + 0.25 * Math.cos(am));
-    c.drawImage(cv, u0 * cv.width, 0, (u1 - u0) * cv.width + 0.5, cv.height, cx + x0, cy - lh / 2 + dy, x1 - x0 + 0.6, lh);
-  }
-  c.globalAlpha = a0Alpha;
+  const meta = cv as HTMLCanvasElement & { lw?: number; lh?: number; yOff?: number };
+  const lw = meta.lw ?? cv.width / dpr;
+  const lh = meta.lh ?? cv.height / dpr;
+  const yOff = meta.yOff ?? 0;
+  c.drawImage(cv, cx - lw / 2, cy - lh / 2 + yOff, lw, lh);
 }

@@ -28,7 +28,8 @@ function stopAll(): void {
   }
   current = [];
   try {
-    window.speechSynthesis?.cancel();
+    const s = window.speechSynthesis;
+    if (s && (s.speaking || s.pending)) s.cancel();
   } catch {
     /* bỏ qua */
   }
