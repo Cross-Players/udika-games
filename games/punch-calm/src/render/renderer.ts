@@ -6,7 +6,6 @@ import { UI_FONT } from "../ui/fonts";
 import { KIDS } from "../ui/style";
 import { PALETTE, dark, drawBuddy, light } from "../art/party";
 import { StageBackdrop } from "../modes/stage";
-import { PunchGloves } from "./punchGloves";
 import { drawGlove } from "../modes/glovesFx";
 import type { BoxManager } from "../game/BoxManager";
 import type { BoxRect, EnemyProfile, HandPoint } from "../types";
@@ -205,8 +204,6 @@ export class Renderer {
 
   /** Bản TRẺ EM: Punch Clown dùng "Bục lò xo vui nhộn" — nền Party, bục tròn bóng đèn, bạn mũm mĩm bật lên */
   private readonly kidsStage = new StageBackdrop();
-  /** Găng lò xo của người chơi bắn ra theo mỗi cú đấm (giống clip tham khảo) */
-  readonly gloves = new PunchGloves();
   private kidsFloorY = 0;
   private kidsWorld(): boolean {
     return KIDS && this.theme.background.mode === "default";
@@ -226,7 +223,6 @@ export class Renderer {
       // MỘT lớp hiệu ứng: ở 5 trò mới, chữ trúng/điểm do FX Manager vẽ → ở đây chỉ vẽ dấu va chạm, không vẽ "BỐP!" / "+điểm"
       this.drawMarks(now, false);
       if (!this.hidePreview) this.drawPreview();
-      this.gloves.draw(ctx, this.w, this.h, now);
       if (this.handsSource && !this.hideHands) this.drawHands(this.handsSource(), now);
       if (this.countdown !== null) this.drawCountdown(this.countdown);
       return;
@@ -276,7 +272,6 @@ export class Renderer {
     }
     this.drawMarks(now);
     this.drawPreview();
-    this.gloves.draw(ctx, this.w, this.h, now);
     if (this.handsSource) this.drawHands(this.handsSource(), now);
     if (this.countdown !== null) this.drawCountdown(this.countdown);
   }

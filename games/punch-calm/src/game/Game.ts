@@ -190,10 +190,8 @@ export class Game {
     this.challenge = c && c.mode !== "clown" ? c : null;
     this.modeImages = images;
     this.mode = this.challenge ? createMode(this.challenge.mode) : null;
-    this.renderer.gloves.enabled = this.challenge?.mode !== "dodge";
     this.renderer.hidePreview = this.challenge?.mode === "dodge";
     this.renderer.hideHands = this.challenge?.mode === "dodge";
-    this.renderer.gloves.clear();
     this.rewards = null;
     this.reservedTop = 0;
     this.moneyTarget = null;
@@ -672,9 +670,7 @@ export class Game {
   private onPunch(e: PunchEvent): void {
     try {
       const now = performance.now();
-      const r = this.handlePunch(e, now);
-      // găng lò xo bắn ra tới điểm đấm (chỉ hình ảnh — điểm đã tính xong ở trên)
-      if (r === "hit" || r === "whiff") this.renderer.gloves.fire(e.x, e.y, this.size.w, now, r === "hit");
+      this.handlePunch(e, now);
     } catch (err) {
       logError(err, "error", { where: "Game.onPunch" });
     }
