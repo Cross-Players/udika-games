@@ -116,6 +116,10 @@ export class ModeHud {
       const top = Math.round(hb && hb.height ? hb.bottom + 6 : 8);
       if (this.root.style.top !== `${top}px`) this.root.style.top = `${top}px`;
       const r = this.root.getBoundingClientRect();
+      if (!this.money.hidden) {
+        const mb = this.money.getBoundingClientRect();
+        if (mb.width) g.moneyTarget = { x: mb.left + mb.width * 0.25, y: mb.top + mb.height / 2 };
+      }
       if (r.height) {
         const strip = document.querySelector<HTMLElement>(".arena-strip:not([hidden])");
         let bottom = r.bottom;

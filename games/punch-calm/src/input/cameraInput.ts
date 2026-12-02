@@ -11,7 +11,7 @@ import { breadcrumb, logError } from "../telemetry/errorLog";
 import { PlayerLock, type Body, type StartCheck } from "./playerLock";
 import { QualityGate, frameStats, judgeQuality, toGray, type FrameStats, type QualityVerdict } from "./quality";
 import { loadStation } from "./station";
-import { currentProfile, diag, env, perfManager } from "../perf/runtime";
+import { currentProfile, diag, env, getCaps, perfManager } from "../perf/runtime";
 import { AI_HOLD, CAMERA_FAULT, classify, HEALTH, isFreshFrame, RecoveryPlanner, type CameraState } from "./cameraHealth";
 
 /**
@@ -197,6 +197,11 @@ export class CameraInput implements InputSource {
 
   get delegate(): string {
     return this.tracker?.delegate ?? "";
+  }
+
+  /** Chuyển AI từ GPU sang CPU (WASM SIMD) khi PerformanceManager phát hiện khung/GPU quá tải kéo dài */
+  preferCpu(reason: string): void {
+    this.switchToCpu(reason);
   }
 
   onPunch(cb: (e: PunchEvent) => void): void {
@@ -748,11 +753,11 @@ export class CameraInput implements InputSource {
         this.lastVideoTime = mediaTime;
         if (meta) this.lastRvfcFrames = meta.presentedFrames;
         const t = performance.now();
-        // Giới hạn chu kỳ suy luận AI thích ứng + BẮT BUỘC chừa khoảng nghỉ sau khi suy luận xong để không bao giờ
-        // nghẽn luồng chính / GPU Process (đặc biệt khi iPhone ấm lên sau ~40-60s).
+        // Giới hạn chu kỳ suy luận AI thích ứng + BẮT BUỘC chừa khoảng nghỉ ≥ 1 nhịp vsync sau khi suy luận xong
+        // để tránh gl.readPixels() nghẽn luồng chính / GPU Process (đặc biệt trên macOS Chrome / iPhone nóng máy).
         const isMobile = env.ios || env.android;
-        const baseGap = isMobile ? 55 : currentProfile().name === "SAFE" || this.tracker.delegate === "CPU" ? 40 : 33;
-        const restGap = Math.max(isMobile ? 22 : 12, this.lastInferDur * (isMobile ? 0.65 : 0.45));
+        const baseGap = isMobile ? 55 : 40;
+        const restGap = Math.max(isMobile ? 22 : 16, this.lastInferDur * (isMobile ? 0.65 : 0.55));
         if (t - this.lastInferStart >= baseGap && t - this.lastInferAt >= restGap) {
           this.lastInferStart = t;
           if (meta) {
@@ -778,16 +783,18 @@ export class CameraInput implements InputSource {
           } else {
             this.slowFrames = 0;
           }
-          // GPU chạy chậm kéo dài (iOS Safari nóng máy hoặc Windows Intel UHD/Iris Xe/ANGLE D3D11 nghẽn) → tự chuyển CPU (WASM SIMD)
+          // GPU chậm kéo dài (macOS/Windows Chrome nghẽn gl.readPixels với Canvas2D hoặc iOS nóng máy) → tự chuyển CPU (WASM SIMD)
           if (this.tracker?.delegate === "GPU" && !this.switchingCpu) {
-            const warmLim = isMobile ? 140 : 160;
+            const desktopSimd = !isMobile && getCaps().wasmSimd;
+            const warmLim = isMobile ? 120 : desktopSimd ? 65 : 120;
             if (inf >= warmLim) {
-              if (++this.warmGpuFrames >= 8) {
-                diag().event("inference_thermal_switch", { ms: Math.round(inf), delegate: this.delegate, mobile: isMobile });
+              this.warmGpuFrames += inf >= (isMobile ? 240 : 140) ? 3 : 1;
+              if (this.warmGpuFrames >= 8) {
+                diag().event("inference_thermal_switch", { ms: Math.round(inf), delegate: this.delegate, mobile: isMobile, lim: warmLim });
                 this.switchToCpu("thermal_gpu");
               }
-            } else if (inf < 100) {
-              this.warmGpuFrames = 0;
+            } else if (inf < warmLim * 0.75) {
+              this.warmGpuFrames = Math.max(0, this.warmGpuFrames - 1);
             }
           }
           latency.inference.push(inf);

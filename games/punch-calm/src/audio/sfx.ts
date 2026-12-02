@@ -58,19 +58,29 @@ function tone(freq: number, endFreq: number, ms: number, type: OscillatorType, g
   o.stop(t + ms / 1000);
 }
 
+let noiseBuf: { ctx: AudioContext; buf: AudioBuffer } | null = null;
+function getNoiseBuf(a: AudioContext): AudioBuffer {
+  if (noiseBuf && noiseBuf.ctx === a) return noiseBuf.buf;
+  const len = Math.max(1, Math.floor(a.sampleRate * 0.35));
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  noiseBuf = { ctx: a, buf };
+  return buf;
+}
+
 function noise(ms: number, gain: number) {
   const a = ac();
   if (!a) return;
-  const len = Math.floor((a.sampleRate * ms) / 1000);
-  const buf = a.createBuffer(1, len, a.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const dur = Math.min(0.35, Math.max(0.01, ms / 1000));
+  const t = a.currentTime;
   const src = a.createBufferSource();
   const g = a.createGain();
-  g.gain.value = gain;
-  src.buffer = buf;
+  src.buffer = getNoiseBuf(a);
+  g.gain.setValueAtTime(Math.max(0.0001, gain), t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(g).connect(a.destination);
-  src.start();
+  src.start(t, 0, dur);
 }
 
 /* tiếng pha lê / đá / thép (Game 04) — tạo bằng Web Audio, không dùng file ngoài; chống chồng tiếng khi đấm nhanh 2 tay */

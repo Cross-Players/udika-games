@@ -508,15 +508,17 @@ if (diag().previous) {
   setStatus(t("perf.recovered", { phase: pv.phase, score: cp?.score ? t("perf.recoveredScore", { score: String(cp.score) }) : "" }));
   breadcrumb(`recovered from abrupt close at ${pv.phase} → ${perfBoot.profile.name} (${perfBoot.reason})`);
 }
-// hồ sơ hiệu năng bị hạ giữa phiên (máy quá tải kéo dài) → hạ hiệu ứng ngay + vẽ lại với độ phân giải mới
+// hồ sơ hiệu năng bị hạ giữa phiên (máy quá tải kéo dài) → hạ hiệu ứng ngay, giải phóng GPU cho AI (chuyển CPU) + vẽ lại
 onProfileChange((p) => {
   lowerQualityLive(p.gfx);
+  if (camera?.delegate === "GPU") camera.preferCpu("profile_lowered");
   fit();
 });
-// theo dõi hiệu năng khi chơi + lưu checkpoint điểm 2 giây/lần (còn lại nếu trang bị đóng đột ngột)
+// theo dõi hiệu năng khi chơi + lưu checkpoint điểm 5 giây/lần (còn lại nếu trang bị đóng đột ngột)
 {
   let last = 0;
   let lastCp = 0;
+  let lastPerfLog = 0;
   game.onFrame = (now) => {
     if (last) perfManager.frame(now - last, now);
     last = now;
@@ -524,6 +526,17 @@ onProfileChange((p) => {
       lastCp = now;
       const st = game.score.stats;
       diag().checkpoint({ game: game.challenge?.mode ?? "clown", score: Math.round(st.score), hits: st.targetsHit, timeLeftS: Math.round(game.timeLeftMs(now) / 1000), input: mode });
+      const ps = perfManager.stats();
+      if ((ps.frameAvg > 38 || ps.inferMed > 60) && now - lastPerfLog > 10_000) {
+        lastPerfLog = now;
+        diag().event("perf_slow", {
+          game: game.challenge?.mode ?? "clown",
+          frameMs: Math.round(ps.frameAvg),
+          inferMs: Math.round(ps.inferMed),
+          delegate: camera?.delegate ?? mode,
+          profile: perfManager.profile.name,
+        });
+      }
     }
   };
 }

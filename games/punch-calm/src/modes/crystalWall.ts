@@ -252,12 +252,86 @@ export function makeImpact(x: number, y: number, rng: () => number): Impact {
   return { x, y, rays };
 }
 
-/** Vẽ vết nứt theo trạng thái (trong hệ toạ độ mặt trước, gốc ở góc trên-trái) */
-export function drawCracks(c: CanvasRenderingContext2D, impacts: Impact[], state: number, fw: number, fh: number, col: string, tier: Tier, u: number): void {
-  if (state < 2 || !impacts.length) return;
+export interface CrackCache {
+  key: string;
+  main: Path2D;
+  web: Path2D | null;
+  glowCol: string;
+}
+
+/** Vẽ vết nứt theo trạng thái (trong hệ toạ độ mặt trước, gốc ở góc trên-trái). Hỗ trợ đệm Path2D để không dựng lại mỗi khung. */
+export function drawCracks(
+  c: CanvasRenderingContext2D,
+  impacts: Impact[],
+  state: number,
+  fw: number,
+  fh: number,
+  col: string,
+  tier: Tier,
+  u: number,
+  cache?: CrackCache | null,
+): CrackCache | null {
+  if (state < 2 || !impacts.length) return null;
   const frac = state === 2 ? 0.38 : state === 3 ? 0.72 : 1;
   const spec = QUALITY_SPEC[quality()];
   const lineCol = tier === 0 ? "rgba(255,255,255,.88)" : "rgba(20,12,30,.78)";
+  let nextCache = cache ?? null;
+  if (typeof Path2D !== "undefined") {
+    const last = impacts[impacts.length - 1];
+    const key = `${impacts.length}|${Math.round(last.x * 1000)}|${Math.round(last.y * 1000)}|${state}|${Math.round(fw)}|${Math.round(fh)}|${col}|${tier}`;
+    if (!nextCache || nextCache.key !== key) {
+      const main = new Path2D();
+      for (const imp of impacts) {
+        for (const ray of imp.rays) {
+          const segs = ray.length / 2 - 1;
+          const upto = segs * frac;
+          main.moveTo(ray[0] * fw, ray[1] * fh);
+          for (let s = 1; s <= Math.ceil(upto); s++) {
+            const t = Math.min(1, upto - (s - 1));
+            const x0 = ray[(s - 1) * 2];
+            const y0 = ray[(s - 1) * 2 + 1];
+            const x1 = ray[s * 2];
+            const y1 = ray[s * 2 + 1];
+            main.lineTo((x0 + (x1 - x0) * t) * fw, (y0 + (y1 - y0) * t) * fh);
+          }
+        }
+      }
+      let web: Path2D | null = null;
+      if (state === 4) {
+        web = new Path2D();
+        for (const imp of impacts) {
+          const rn = imp.rays.length;
+          for (let i = 0; i < rn; i++) {
+            const a = imp.rays[i];
+            const b = imp.rays[(i + 1) % rn];
+            web.moveTo(a[a.length - 2] * fw, a[a.length - 1] * fh);
+            web.lineTo(b[b.length - 2] * fw, b[b.length - 1] * fh);
+          }
+        }
+      }
+      nextCache = { key, main, web, glowCol: tier === 2 ? "#ffd27a" : light(col, 0.75) };
+    }
+    c.save();
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    if (state >= 3 && spec.glow) {
+      c.strokeStyle = nextCache.glowCol;
+      c.globalAlpha = state === 4 ? 0.75 : 0.5;
+      c.lineWidth = Math.max(2.5, u * 0.09);
+      c.stroke(nextCache.main);
+      c.globalAlpha = 1;
+    }
+    c.strokeStyle = lineCol;
+    c.lineWidth = Math.max(1, u * (state === 4 ? 0.045 : 0.03));
+    c.stroke(nextCache.main);
+    if (nextCache.web) {
+      c.globalAlpha = 0.55;
+      c.lineWidth = Math.max(1, u * 0.025);
+      c.stroke(nextCache.web);
+    }
+    c.restore();
+    return nextCache;
+  }
   const glowCol = tier === 2 ? "#ffd27a" : light(col, 0.75);
   const path = () => {
     c.beginPath();
@@ -297,31 +371,34 @@ export function drawCracks(c: CanvasRenderingContext2D, impacts: Impact[], state
     // sắp vỡ: nối đầu các tia → bề mặt tách thành nhiều mảnh rõ rệt
     c.beginPath();
     for (const imp of impacts) {
-      const ends = imp.rays.map((r) => [r[r.length - 2] * fw, r[r.length - 1] * fh]);
-      ends.forEach((e, i) => {
-        const n = ends[(i + 1) % ends.length];
-        c.moveTo(e[0], e[1]);
-        c.lineTo(n[0], n[1]);
-      });
+      const rn = imp.rays.length;
+      for (let i = 0; i < rn; i++) {
+        const a = imp.rays[i];
+        const b = imp.rays[(i + 1) % rn];
+        c.moveTo(a[a.length - 2] * fw, a[a.length - 1] * fh);
+        c.lineTo(b[b.length - 2] * fw, b[b.length - 1] * fh);
+      }
     }
     c.globalAlpha = 0.55;
     c.lineWidth = Math.max(1, u * 0.025);
     c.stroke();
   }
   c.restore();
+  return null;
 }
 
 /* ============================ MẢNH VỠ (object pool) ============================ */
 interface Shard {
   on: boolean;
+  chip: boolean;
   x: number;
   y: number;
   vx: number;
   vy: number;
   rot: number;
   vr: number;
-  /** đa giác cục bộ quanh (x,y) */
-  pts: number[];
+  /** đa giác cục bộ quanh (x,y): 3 đỉnh [x0,y0,x1,y1,x2,y2] cấp phát 1 lần */
+  pts: Float32Array;
   col: string;
   at: number;
   life: number;
@@ -341,44 +418,70 @@ interface Ring {
 export class ShardPool {
   private shards: Shard[] = [];
   private rings: Ring[] = [];
+  private used = 0;
+  private cursor = 0;
   constructor(capacity = 220) {
     for (let i = 0; i < capacity; i++)
-      this.shards.push({ on: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, pts: [], col: "#fff", at: 0, life: 0, grow: 0, g: 0 });
+      this.shards.push({ on: false, chip: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, pts: new Float32Array(6), col: "#fff", at: 0, life: 0, grow: 0, g: 0 });
     for (let i = 0; i < 10; i++) this.rings.push({ on: false, x: 0, y: 0, at: 0, r: 0, col: "#fff" });
   }
-  private take(now: number): Shard | null {
+  private take(): Shard | null {
     const cap = QUALITY_SPEC[quality()].maxParticles;
-    let used = 0;
-    let free: Shard | null = null;
+    const len = this.shards.length;
+    if (this.used < cap) {
+      for (let k = 0; k < len; k++) {
+        const idx = (this.cursor + k) % len;
+        const s = this.shards[idx];
+        if (!s.on) {
+          s.on = true;
+          this.used++;
+          this.cursor = (idx + 1) % len;
+          return s;
+        }
+      }
+    }
     let oldest: Shard | null = null;
     for (const s of this.shards) {
-      if (s.on) {
-        used++;
-        if (!oldest || s.at < oldest.at) oldest = s;
-      } else if (!free) free = s;
+      if (s.on && (!oldest || s.at < oldest.at)) oldest = s;
     }
-    if (used >= cap || !free) {
-      // đầy: tái dùng mảnh cũ nhất (không bao giờ cấp phát thêm)
-      if (oldest) return oldest;
-      return null;
-    }
-    void now;
-    return free;
+    return oldest;
   }
   ring(x: number, y: number, r: number, col: string, now: number): void {
     const slot = this.rings.find((q) => !q.on) ?? this.rings.reduce((a, b) => (a.at < b.at ? a : b));
-    Object.assign(slot, { on: true, x, y, r, col, at: now });
+    slot.on = true;
+    slot.x = x;
+    slot.y = y;
+    slot.r = r;
+    slot.col = col;
+    slot.at = now;
   }
   /** mảnh vụn nhỏ lúc đấm (chưa vỡ) */
   chips(x: number, y: number, col: string, dir: number, u: number, now: number, rng: () => number): void {
     const n = QUALITY_SPEC[quality()].chips;
     for (let i = 0; i < n; i++) {
-      const s = this.take(now);
+      const s = this.take();
       if (!s) return;
       const a = -Math.PI / 2 + (rng() - 0.5) * 2.4;
       const sp = u * (0.012 + rng() * 0.02);
       const k = u * (0.08 + rng() * 0.1);
-      Object.assign(s, { on: true, x, y, vx: Math.cos(a) * sp + dir * u * 0.006, vy: Math.sin(a) * sp, rot: rng() * 6, vr: (rng() - 0.5) * 0.02, pts: [0, -k, k * 0.8, k * 0.6, -k * 0.7, k * 0.5], col, at: now, life: 380 + rng() * 200, grow: 0.2, g: u * 0.00005 });
+      s.chip = true;
+      s.x = x;
+      s.y = y;
+      s.vx = Math.cos(a) * sp + dir * u * 0.006;
+      s.vy = Math.sin(a) * sp;
+      s.rot = rng() * 6;
+      s.vr = (rng() - 0.5) * 0.02;
+      s.pts[0] = 0;
+      s.pts[1] = -k;
+      s.pts[2] = k * 0.8;
+      s.pts[3] = k * 0.6;
+      s.pts[4] = -k * 0.7;
+      s.pts[5] = k * 0.5;
+      s.col = col;
+      s.at = now;
+      s.life = 380 + rng() * 200;
+      s.grow = 0.2;
+      s.g = u * 0.00005;
     }
   }
   /** VỠ: chia mặt viên gạch thành các mảnh hình quạt quanh điểm đấm, bay ra xa điểm đấm + theo hướng đấm */
@@ -401,7 +504,7 @@ export class ShardPool {
     const cx = fx0 + ix * fw;
     const cy = fy0 + iy * fh;
     for (let i = 0; i < n; i++) {
-      const s = this.take(now);
+      const s = this.take();
       if (!s) return;
       const a = per[i];
       const b = per[(i + 1) % n];
@@ -411,30 +514,35 @@ export class ShardPool {
       const vy0 = my - cy;
       const len = Math.hypot(vx0, vy0) || 1;
       const sp = u * (0.018 + rng() * 0.022);
-      Object.assign(s, {
-        on: true,
-        x: mx,
-        y: my,
-        vx: (vx0 / len) * sp + dir * u * 0.012,
-        vy: (vy0 / len) * sp - u * 0.01,
-        rot: 0,
-        vr: (rng() - 0.5) * 0.012,
-        pts: [cx - mx, cy - my, a[0] - mx, a[1] - my, b[0] - mx, b[1] - my],
-        col,
-        at: now,
-        life: 650 + rng() * 350,
-        grow: 0.5 + rng() * 0.5,
-        g: u * 0.00009,
-      });
+      s.chip = false;
+      s.x = mx;
+      s.y = my;
+      s.vx = (vx0 / len) * sp + dir * u * 0.012;
+      s.vy = (vy0 / len) * sp - u * 0.01;
+      s.rot = 0;
+      s.vr = (rng() - 0.5) * 0.012;
+      s.pts[0] = cx - mx;
+      s.pts[1] = cy - my;
+      s.pts[2] = a[0] - mx;
+      s.pts[3] = a[1] - my;
+      s.pts[4] = b[0] - mx;
+      s.pts[5] = b[1] - my;
+      s.col = col;
+      s.at = now;
+      s.life = 650 + rng() * 350;
+      s.grow = 0.5 + rng() * 0.5;
+      s.g = u * 0.00009;
     }
     this.ring(cx, cy, Math.max(fw, fh) * 0.8, light(col, 0.5), now);
   }
   get active(): number {
-    return this.shards.filter((s) => s.on).length;
+    return this.used;
   }
   clear(): void {
     for (const s of this.shards) s.on = false;
     for (const r of this.rings) r.on = false;
+    this.used = 0;
+    this.cursor = 0;
   }
   draw(c: CanvasRenderingContext2D, now: number, dtMs: number): void {
     const glow = QUALITY_SPEC[quality()].glow;
@@ -454,12 +562,14 @@ export class ShardPool {
       c.stroke();
       c.restore();
     }
+    if (this.used === 0) return;
     const dt = Math.min(48, Math.max(0, dtMs));
     for (const s of this.shards) {
       if (!s.on) continue;
       const age = now - s.at;
       if (age >= s.life) {
         s.on = false;
+        this.used = Math.max(0, this.used - 1);
         continue;
       }
       s.vy += s.g * dt;
@@ -473,13 +583,15 @@ export class ShardPool {
       c.translate(s.x, s.y);
       c.rotate(s.rot);
       c.scale(sc, sc);
+      const pts = s.pts;
       c.beginPath();
-      c.moveTo(s.pts[0], s.pts[1]);
-      for (let i = 2; i < s.pts.length; i += 2) c.lineTo(s.pts[i], s.pts[i + 1]);
+      c.moveTo(pts[0], pts[1]);
+      c.lineTo(pts[2], pts[3]);
+      c.lineTo(pts[4], pts[5]);
       c.closePath();
       c.fillStyle = s.col;
       c.fill();
-      if (glow) {
+      if (glow && !s.chip) {
         c.strokeStyle = "rgba(255,255,255,.7)";
         c.lineWidth = 1;
         c.stroke();

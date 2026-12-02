@@ -58,6 +58,8 @@ export class Diag {
   readonly bootAt = Date.now();
   private readonly t0 = typeof performance !== "undefined" ? performance.now() : 0;
   private buf: LogEntry[] = [];
+  /** mục mới sinh ở tab hiện tại, chưa gộp vào localStorage — tránh tab cũ (/diag) ghi đè mất log của tab game */
+  private pending: LogEntry[] = [];
   private ses: Session;
   /** phiên trước bị đóng đột ngột (null nếu không) */
   readonly previous: Session | null = null;
@@ -126,8 +128,11 @@ export class Diag {
   }
 
   event(type: string, data?: Record<string, unknown>): void {
-    this.buf.push({ t: Date.now(), ms: this.nowMs(), type, ...(data ? { data } : {}) });
+    const entry: LogEntry = { t: Date.now(), ms: this.nowMs(), type, ...(data ? { data } : {}) };
+    this.buf.push(entry);
     if (this.buf.length > MAX_ENTRIES) this.buf.splice(0, this.buf.length - MAX_ENTRIES);
+    this.pending.push(entry);
+    if (this.pending.length > MAX_ENTRIES) this.pending.splice(0, this.pending.length - MAX_ENTRIES);
     this.scheduleFlush();
   }
 
@@ -214,6 +219,7 @@ export class Diag {
 
   clearLog(): void {
     this.buf = [];
+    this.pending = [];
     this.store.removeItem(LOG_KEY);
   }
 
@@ -235,15 +241,37 @@ export class Diag {
     }, 5000);
   }
 
+  private readStoredLog(): LogEntry[] | null {
+    try {
+      const raw = this.store.getItem(LOG_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
   flush(): void {
     if (this.flushTimer) clearTimeout(this.flushTimer);
     this.flushTimer = null;
     try {
-      let s = JSON.stringify(this.buf);
-      while (s.length > MAX_BYTES && this.buf.length > 20) {
-        this.buf.splice(0, Math.ceil(this.buf.length / 4));
-        s = JSON.stringify(this.buf);
+      const stored = this.readStoredLog();
+      // Không có mục mới ở tab hiện tại → chỉ đồng bộ bản mới nhất từ các tab khác, KHÔNG ghi đè localStorage
+      if (this.pending.length === 0) {
+        if (stored) this.buf = stored.slice(-MAX_ENTRIES);
+        return;
       }
+      const merged = (stored ?? []).concat(this.pending);
+      this.pending = [];
+      if (merged.length > 1) merged.sort((a, b) => a.t - b.t);
+      if (merged.length > MAX_ENTRIES) merged.splice(0, merged.length - MAX_ENTRIES);
+      let s = JSON.stringify(merged);
+      while (s.length > MAX_BYTES && merged.length > 20) {
+        merged.splice(0, Math.ceil(merged.length / 4));
+        s = JSON.stringify(merged);
+      }
+      this.buf = merged;
       this.store.setItem(LOG_KEY, s);
     } catch {
       /* đầy bộ nhớ: bỏ qua */

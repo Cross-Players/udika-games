@@ -2,79 +2,115 @@
  * GĂNG BOXING LÒ XO — vẽ bằng Canvas 2D (không ảnh, không thư viện, không dùng hình thương hiệu khác):
  * hộp quà 3D ở hai góc dưới, lò xo kim loại dãn/nén theo khoảng cách, găng bóng có cổ găng + đường may.
  */
+import { maxDpr } from "../perf/runtime";
 import { dark, light, printOn, softShadow, starPath } from "../art/party";
 
 type C = CanvasRenderingContext2D;
 
-/** Hộp quà 3D: mặt trên + mặt trước sọc + ngôi sao + nhãn. (x = tâm, y = mép dưới) */
+interface CachedSprite {
+  cv: HTMLCanvasElement;
+  lw: number;
+  lh: number;
+  ax: number;
+  ay: number;
+}
+const giftBoxCache = new Map<string, CachedSprite>();
+const gloveCache = new Map<string, CachedSprite>();
+const GLOVE_BASE = 72;
+
+/** Hộp quà 3D: mặt trên + mặt trước sọc + ngôi sao + nhãn. (x = tâm, y = mép dưới). Vẽ sẵn vào canvas đệm → bỏ clip/gradient mỗi khung. */
 export function drawGiftBox(c: C, x: number, y: number, B: number, col: string, label: string, shake: number, now: number): { mouthX: number; mouthY: number } {
   const sx = shake ? Math.sin(now / 22) * shake : 0;
-  const w = B;
   const h = B * 0.72;
   const d = B * 0.26;
-  const left = x - w / 2 + sx;
-  const top = y - h;
-  softShadow(c, x, y + B * 0.02, w * 0.7, B * 0.1, 0.35);
-  // mặt trước
-  c.beginPath();
-  c.roundRect(left, top, w, h, [0, 0, B * 0.12, B * 0.12]);
-  const fg = c.createLinearGradient(left, 0, left + w, 0);
-  fg.addColorStop(0, dark(col, 0.2));
-  fg.addColorStop(0.45, light(col, 0.15));
-  fg.addColorStop(1, dark(col, 0.35));
-  c.fillStyle = fg;
-  c.fill();
-  // sọc chéo
-  c.save();
-  c.beginPath();
-  c.roundRect(left, top, w, h, [0, 0, B * 0.12, B * 0.12]);
-  c.clip();
-  c.fillStyle = "rgba(255,255,255,.18)";
-  for (let i = -4; i < 8; i++) {
-    c.beginPath();
-    c.moveTo(left + i * B * 0.2, top + h);
-    c.lineTo(left + i * B * 0.2 + B * 0.1, top + h);
-    c.lineTo(left + i * B * 0.2 + B * 0.1 + h * 0.6, top);
-    c.lineTo(left + i * B * 0.2 + h * 0.6, top);
-    c.fill();
+  const mouthX = x + sx;
+  const mouthY = y - h - d * 0.5;
+  if (typeof document === "undefined") return { mouthX, mouthY };
+  const dpr = maxDpr();
+  const qB = Math.max(24, Math.round(B));
+  const key = `${qB}|${col}|${label}|${dpr}`;
+  let spr = giftBoxCache.get(key);
+  if (!spr) {
+    if (giftBoxCache.size > 24) giftBoxCache.clear();
+    const bw = qB;
+    const bh = qB * 0.72;
+    const bd = qB * 0.26;
+    const ax = Math.ceil(qB * 0.76);
+    const ay = Math.ceil(qB * 1.06);
+    const lw = ax * 2;
+    const lh = ay + Math.ceil(qB * 0.18);
+    const cv = document.createElement("canvas");
+    cv.width = Math.max(1, Math.round(lw * dpr));
+    cv.height = Math.max(1, Math.round(lh * dpr));
+    const g = cv.getContext("2d")!;
+    g.scale(dpr, dpr);
+    const left = ax - bw / 2;
+    const top = ay - bh;
+    softShadow(g, ax, ay + qB * 0.02, bw * 0.7, qB * 0.1, 0.35);
+    // mặt trước
+    g.beginPath();
+    g.roundRect(left, top, bw, bh, [0, 0, qB * 0.12, qB * 0.12]);
+    const fg = g.createLinearGradient(left, 0, left + bw, 0);
+    fg.addColorStop(0, dark(col, 0.2));
+    fg.addColorStop(0.45, light(col, 0.15));
+    fg.addColorStop(1, dark(col, 0.35));
+    g.fillStyle = fg;
+    g.fill();
+    // sọc chéo
+    g.save();
+    g.beginPath();
+    g.roundRect(left, top, bw, bh, [0, 0, qB * 0.12, qB * 0.12]);
+    g.clip();
+    g.fillStyle = "rgba(255,255,255,.18)";
+    for (let i = -4; i < 8; i++) {
+      g.beginPath();
+      g.moveTo(left + i * qB * 0.2, top + bh);
+      g.lineTo(left + i * qB * 0.2 + qB * 0.1, top + bh);
+      g.lineTo(left + i * qB * 0.2 + qB * 0.1 + bh * 0.6, top);
+      g.lineTo(left + i * qB * 0.2 + bh * 0.6, top);
+      g.fill();
+    }
+    g.restore();
+    // mặt trên (miệng hộp mở)
+    g.beginPath();
+    g.moveTo(left, top);
+    g.lineTo(left + bw, top);
+    g.lineTo(left + bw - qB * 0.08, top - bd);
+    g.lineTo(left + qB * 0.08, top - bd);
+    g.closePath();
+    g.fillStyle = light(col, 0.4);
+    g.fill();
+    g.beginPath();
+    g.ellipse(ax, top - bd * 0.5, bw * 0.32, bd * 0.34, 0, 0, Math.PI * 2);
+    g.fillStyle = "#2a0a40";
+    g.fill();
+    // viền vàng mép miệng
+    g.fillStyle = "#ffd23a";
+    g.fillRect(left, top - qB * 0.02, bw, qB * 0.05);
+    // ngôi sao phía trước
+    g.save();
+    g.translate(ax, top + bh * 0.38);
+    starPath(g, qB * 0.17);
+    const sg = g.createRadialGradient(-qB * 0.05, -qB * 0.05, 1, 0, 0, qB * 0.17);
+    sg.addColorStop(0, "#fffbd0");
+    sg.addColorStop(1, "#ffb300");
+    g.fillStyle = sg;
+    g.fill();
+    g.lineWidth = qB * 0.025;
+    g.strokeStyle = "#fff";
+    g.stroke();
+    g.restore();
+    if (label) printOn(g, label, ax, top + bh * 0.78, bw * 0.9, bh * 0.36, { fill: "#ffffff", stroke: dark(col, 0.5), maxPx: Math.max(12, qB * 0.16), minPx: 9, maxLines: 2 });
+    spr = { cv, lw, lh, ax, ay };
+    giftBoxCache.set(key, spr);
   }
-  c.restore();
-  // mặt trên (miệng hộp mở)
-  c.beginPath();
-  c.moveTo(left, top);
-  c.lineTo(left + w, top);
-  c.lineTo(left + w - B * 0.08, top - d);
-  c.lineTo(left + B * 0.08, top - d);
-  c.closePath();
-  c.fillStyle = light(col, 0.4);
-  c.fill();
-  c.beginPath();
-  c.ellipse(x + sx, top - d * 0.5, w * 0.32, d * 0.34, 0, 0, Math.PI * 2);
-  c.fillStyle = "#2a0a40";
-  c.fill();
-  // viền vàng mép miệng
-  c.fillStyle = "#ffd23a";
-  c.fillRect(left, top - B * 0.02, w, B * 0.05);
-  // ngôi sao phía trước
-  c.save();
-  c.translate(x + sx, top + h * 0.38);
-  starPath(c, B * 0.17);
-  const sg = c.createRadialGradient(-B * 0.05, -B * 0.05, 1, 0, 0, B * 0.17);
-  sg.addColorStop(0, "#fffbd0");
-  sg.addColorStop(1, "#ffb300");
-  c.fillStyle = sg;
-  c.fill();
-  c.lineWidth = B * 0.025;
-  c.strokeStyle = "#fff";
-  c.stroke();
-  c.restore();
-  // chữ in lên mặt trước hộp quà (dưới ngôi sao), tự co vừa mặt hộp
-  if (label) printOn(c, label, x + sx, top + h * 0.78, w * 0.9, h * 0.36, { fill: "#ffffff", stroke: dark(col, 0.5), maxPx: Math.max(12, B * 0.16), minPx: 9, maxLines: 2 });
-  return { mouthX: x + sx, mouthY: top - d * 0.5 };
+  const sc = B / qB;
+  c.drawImage(spr.cv, x + sx - spr.ax * sc, y - spr.ay * sc, spr.lw * sc, spr.lh * sc);
+  return { mouthX, mouthY };
 }
 
 const SPRING_COILS = 14;
-const SPRING_N = SPRING_COILS * 10;
+const SPRING_N = SPRING_COILS * 6;
 const springX = new Float32Array(SPRING_N + 1);
 const springY = new Float32Array(SPRING_N + 1);
 const springFront = new Uint8Array(SPRING_N + 1);
@@ -125,70 +161,92 @@ export function drawSpring(c: C, ax: number, ay: number, bx: number, by: number,
   c.restore();
 }
 
-/** Găng 3D (nhìn từ phía trước, nắm đấm hướng theo `angle`); G = bán kính nắm tay */
+/** Găng 3D (nhìn từ phía trước, nắm đấm hướng theo `angle`); G = bán kính nắm tay. Vẽ sẵn 1 lần theo màu/bên. */
 export function drawGlove(c: C, x: number, y: number, G: number, angle: number, col: string, side: -1 | 1): void {
+  if (typeof document === "undefined" || !(G > 0)) return;
+  const dpr = maxDpr();
+  const key = `${col}|${side}|${dpr}`;
+  let spr = gloveCache.get(key);
+  if (!spr) {
+    if (gloveCache.size > 24) gloveCache.clear();
+    const R = GLOVE_BASE;
+    const ax = Math.ceil(R * 1.38);
+    const ay = Math.ceil(R * 1.15);
+    const lw = ax * 2;
+    const lh = ay + Math.ceil(R * 1.65);
+    const cv = document.createElement("canvas");
+    cv.width = Math.max(1, Math.round(lw * dpr));
+    cv.height = Math.max(1, Math.round(lh * dpr));
+    const g = cv.getContext("2d")!;
+    g.scale(dpr, dpr);
+    g.translate(ax, ay);
+    // cổ găng (cuff)
+    g.beginPath();
+    g.roundRect(-R * 0.62, R * 0.55, R * 1.24, R * 0.95, R * 0.18);
+    const cg = g.createLinearGradient(-R * 0.62, 0, R * 0.62, 0);
+    cg.addColorStop(0, dark(col, 0.35));
+    cg.addColorStop(0.4, light(col, 0.15));
+    cg.addColorStop(1, dark(col, 0.4));
+    g.fillStyle = cg;
+    g.fill();
+    g.fillStyle = "#f4f7fb";
+    g.fillRect(-R * 0.62, R * 0.62, R * 1.24, R * 0.2);
+    // đường may
+    g.strokeStyle = "rgba(255,255,255,.65)";
+    g.lineWidth = Math.max(1, R * 0.03);
+    g.setLineDash([R * 0.08, R * 0.06]);
+    g.beginPath();
+    g.moveTo(-R * 0.55, R * 1.05);
+    g.lineTo(R * 0.55, R * 1.05);
+    g.stroke();
+    g.setLineDash([]);
+    // nắm tay
+    g.beginPath();
+    g.ellipse(0, 0, R, R * 0.95, 0, 0, Math.PI * 2);
+    const fg = g.createRadialGradient(-R * 0.35, -R * 0.4, R * 0.08, 0, 0, R * 1.05);
+    fg.addColorStop(0, light(col, 0.55));
+    fg.addColorStop(0.45, col);
+    fg.addColorStop(1, dark(col, 0.45));
+    g.fillStyle = fg;
+    g.fill();
+    // ngón cái
+    g.beginPath();
+    g.ellipse(side * R * 0.78, R * 0.2, R * 0.32, R * 0.5, side * -0.35, 0, Math.PI * 2);
+    const tg = g.createRadialGradient(side * R * 0.7, 0, 1, side * R * 0.78, R * 0.2, R * 0.5);
+    tg.addColorStop(0, light(col, 0.35));
+    tg.addColorStop(1, dark(col, 0.35));
+    g.fillStyle = tg;
+    g.fill();
+    // khe ngón (đường gấp)
+    g.strokeStyle = dark(col, 0.45);
+    g.lineWidth = Math.max(1.5, R * 0.05);
+    g.beginPath();
+    g.moveTo(-R * 0.55, -R * 0.05);
+    g.quadraticCurveTo(0, R * 0.12, R * 0.5, -R * 0.05);
+    g.stroke();
+    // ánh viền + phản quang
+    g.save();
+    g.beginPath();
+    g.ellipse(0, 0, R, R * 0.95, 0, 0, Math.PI * 2);
+    g.clip();
+    const rim = g.createLinearGradient(R * 0.3, 0, R, 0);
+    rim.addColorStop(0, "rgba(255,255,255,0)");
+    rim.addColorStop(1, "rgba(255,255,255,.4)");
+    g.fillStyle = rim;
+    g.fillRect(0, -R, R, R * 2);
+    g.restore();
+    g.fillStyle = "rgba(255,255,255,.8)";
+    g.beginPath();
+    g.ellipse(-R * 0.38, -R * 0.5, R * 0.3, R * 0.13, -0.6, 0, Math.PI * 2);
+    g.fill();
+    spr = { cv, lw, lh, ax, ay };
+    gloveCache.set(key, spr);
+  }
+  const s = G / GLOVE_BASE;
   c.save();
   c.translate(x, y);
   c.rotate(angle);
-  // cổ găng (cuff)
-  c.beginPath();
-  c.roundRect(-G * 0.62, G * 0.55, G * 1.24, G * 0.95, G * 0.18);
-  const cg = c.createLinearGradient(-G * 0.62, 0, G * 0.62, 0);
-  cg.addColorStop(0, dark(col, 0.35));
-  cg.addColorStop(0.4, light(col, 0.15));
-  cg.addColorStop(1, dark(col, 0.4));
-  c.fillStyle = cg;
-  c.fill();
-  c.fillStyle = "#f4f7fb";
-  c.fillRect(-G * 0.62, G * 0.62, G * 1.24, G * 0.2);
-  // đường may
-  c.strokeStyle = "rgba(255,255,255,.65)";
-  c.lineWidth = Math.max(1, G * 0.03);
-  c.setLineDash([G * 0.08, G * 0.06]);
-  c.beginPath();
-  c.moveTo(-G * 0.55, G * 1.05);
-  c.lineTo(G * 0.55, G * 1.05);
-  c.stroke();
-  c.setLineDash([]);
-  // nắm tay
-  c.beginPath();
-  c.ellipse(0, 0, G, G * 0.95, 0, 0, Math.PI * 2);
-  const g = c.createRadialGradient(-G * 0.35, -G * 0.4, G * 0.08, 0, 0, G * 1.05);
-  g.addColorStop(0, light(col, 0.55));
-  g.addColorStop(0.45, col);
-  g.addColorStop(1, dark(col, 0.45));
-  c.fillStyle = g;
-  c.fill();
-  // ngón cái
-  c.beginPath();
-  c.ellipse(side * G * 0.78, G * 0.2, G * 0.32, G * 0.5, side * -0.35, 0, Math.PI * 2);
-  const tg = c.createRadialGradient(side * G * 0.7, 0, 1, side * G * 0.78, G * 0.2, G * 0.5);
-  tg.addColorStop(0, light(col, 0.35));
-  tg.addColorStop(1, dark(col, 0.35));
-  c.fillStyle = tg;
-  c.fill();
-  // khe ngón (đường gấp)
-  c.strokeStyle = dark(col, 0.45);
-  c.lineWidth = Math.max(1.5, G * 0.05);
-  c.beginPath();
-  c.moveTo(-G * 0.55, -G * 0.05);
-  c.quadraticCurveTo(0, G * 0.12, G * 0.5, -G * 0.05);
-  c.stroke();
-  // ánh viền + phản quang
-  c.save();
-  c.beginPath();
-  c.ellipse(0, 0, G, G * 0.95, 0, 0, Math.PI * 2);
-  c.clip();
-  const rim = c.createLinearGradient(G * 0.3, 0, G, 0);
-  rim.addColorStop(0, "rgba(255,255,255,0)");
-  rim.addColorStop(1, "rgba(255,255,255,.4)");
-  c.fillStyle = rim;
-  c.fillRect(0, -G, G, G * 2);
-  c.restore();
-  c.fillStyle = "rgba(255,255,255,.8)";
-  c.beginPath();
-  c.ellipse(-G * 0.38, -G * 0.5, G * 0.3, G * 0.13, -0.6, 0, Math.PI * 2);
-  c.fill();
+  c.drawImage(spr.cv, -spr.ax * s, -spr.ay * s, spr.lw * s, spr.lh * s);
   c.restore();
 }
 

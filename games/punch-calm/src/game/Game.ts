@@ -195,6 +195,8 @@ export class Game {
     this.renderer.hideHands = this.challenge?.mode === "dodge";
     this.renderer.gloves.clear();
     this.rewards = null;
+    this.reservedTop = 0;
+    this.moneyTarget = null;
     this.renderer.modeLayer = this.mode ? (ctx, now) => this.drawMode(ctx, now) : null;
     if (this.size.w) this.layoutMode();
     this.ensureLoop();
@@ -205,9 +207,15 @@ export class Game {
   private reservedTop = 0;
   /** tỉ lệ chiều cao tối đa dành cho HUD + khối nhiệm vụ phía trên (chơi đơn 0,4; Arena 0,5 vì có dải điểm) */
   reserveCap = 0.4;
+  /** toạ độ bộ đếm tiền thưởng trên ModeHud (cập nhật kèm nhịp đo bố cục, tránh ép layout reflow khi nhặt xu) */
+  moneyTarget: { x: number; y: number } | null = null;
   setReservedTop(px: number): void {
-    if (Math.abs(px - this.reservedTop) < 4) return;
-    this.reservedTop = px;
+    const active = this.state === "playing" || this.state === "countdown" || this.state === "paused" || this.state === "recovering";
+    // Trong lúc đang chơi: chỉ nới xuống nếu HUD cao hơn, KHÔNG co ngược lên khi chip POWER/gợi ý tắt
+    // (tránh tường gạch nhảy lên xuống & kích hoạt onResize liên tục giữa ván).
+    const next = active ? Math.max(this.reservedTop, px) : px;
+    if (Math.abs(next - this.reservedTop) < 4) return;
+    this.reservedTop = next;
     if (this.size.w && this.mode) this.layoutMode();
   }
 
@@ -268,6 +276,8 @@ export class Game {
 
   resize(w: number, h: number): void {
     this.size = { w, h };
+    this.reservedTop = 0;
+    this.moneyTarget = null;
     this.renderer.resize(w, h);
     this.boxes.layout(w, h);
     this.hud.setLayout(this.boxes.boxes, this.boxes.obstacles(), this.boxes.layoutKind);
@@ -753,9 +763,13 @@ export class Game {
         fx.burst(item.x, item.y, d.color, now, d.rarity === "epic" ? 24 : 10, "coin", d.rarity === "epic" ? 1.6 : 1);
         sfx.coin(d.rarity === "epic" || d.fx === "jackpot");
         if (r.value > 0) {
-          // tiền thưởng bay về bộ đếm "💰" trên khối nhiệm vụ (toạ độ màn hình = toạ độ canvas)
-          const box = document.querySelector<HTMLElement>(".mh-money")?.getBoundingClientRect();
-          if (box && box.width) fx.toCounter(item.x, item.y, box.left + box.width * 0.25, box.top + box.height / 2, "#ffc53d", now, d.rarity === "epic" ? 10 : 6);
+          // tiền thưởng bay về bộ đếm "💰" trên khối nhiệm vụ (dùng toạ độ đã đệm từ ModeHud, tránh forced reflow)
+          let pt = this.moneyTarget;
+          if (!pt && typeof document !== "undefined") {
+            const box = document.querySelector<HTMLElement>(".mh-money")?.getBoundingClientRect();
+            if (box && box.width) pt = this.moneyTarget = { x: box.left + box.width * 0.25, y: box.top + box.height / 2 };
+          }
+          if (pt) fx.toCounter(item.x, item.y, pt.x, pt.y, "#ffc53d", now, d.rarity === "epic" ? 10 : 6);
         }
         if (d.fx === "jackpot") {
           fx.announce("JACKPOT!", d.name, "#FFC53D", now, 4, true);

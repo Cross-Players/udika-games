@@ -6,9 +6,25 @@ import { dark, light, printOn, starPath } from "../art/party";
 import { UI_FONT } from "../ui/fonts";
 import { KIDS } from "../ui/style";
 import { sfx } from "../audio/sfx";
-import { ShardPool, brickSprite, crackState, drawCracks, drawWallFrame, faceOf, makeImpact, clearBrickCache, type Impact } from "./crystalWall";
+import { ShardPool, brickSprite, crackState, drawCracks, drawWallFrame, faceOf, makeImpact, clearBrickCache, type CrackCache, type Impact } from "./crystalWall";
 
 import { probeHitsRect, type ModeEngine, type ModeOutcome, type ModeTick, type PunchProbe, type Rect } from "./types";
+
+let specialGlowCache: HTMLCanvasElement | null = null;
+function specialGlowSprite(): HTMLCanvasElement {
+  if (specialGlowCache) return specialGlowCache;
+  const cv = document.createElement("canvas");
+  cv.width = 64;
+  cv.height = 64;
+  const g = cv.getContext("2d")!;
+  const rg = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+  rg.addColorStop(0, "rgba(255,246,200,1)");
+  rg.addColorStop(1, "rgba(255,200,60,0)");
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 64, 64);
+  specialGlowCache = cv;
+  return cv;
+}
 
 /**
  * SMASH BREAKER — tường khối nhiều lớp. Mỗi khối có HP riêng (từ mục tiêu của thử thách).
@@ -24,12 +40,12 @@ interface Block {
   brokeAt: number;
   hitAt: number;
   since: number;
-  /** vết nứt ngẫu nhiên cố định cho khối (vẽ dần theo % HP) */
-  cracks: [number, number, number, number][];
   /** độ cứng: 0 thường · 1 đá cứng (×2,5 HP) · 2 thép tán đinh (×5 HP) — nhìn là biết, có số cú còn lại */
   tier: 0 | 1 | 2;
   /** vết nứt thật tại các điểm đã đấm (tối đa 4) — chỉ hình ảnh */
   impacts: Impact[];
+  /** bộ đệm đường Path2D vết nứt (chỉ dựng lại khi thêm vết nứt / đổi cỡ) */
+  crackCache: CrackCache | null;
   /** hướng cú đấm cuối (-1 / 1) — mảnh vỡ bay theo */
   dir: number;
 }
@@ -91,30 +107,11 @@ export class SmashBreakerMode extends BaseMode implements ModeEngine {
         const roll = this.ctx.rng();
         const tier: 0 | 1 | 2 = nt.t.special ? 0 : roll < pSteel ? 2 : roll < pSteel + pHard ? 1 : 0;
         const hp = Math.max(1, Math.round(this.hpFor(nt.t) * TIER_HP[tier]));
-        this.blocks.push({ rect: { x: 0, y: 0, w: 0, h: 0 }, target: nt.t, hp, maxHp: hp, alive: true, brokeAt: 0, hitAt: 0, since: now, cracks: this.makeCracks(), tier, impacts: [], dir: 1 });
+        this.blocks.push({ rect: { x: 0, y: 0, w: 0, h: 0 }, target: nt.t, hp, maxHp: hp, alive: true, brokeAt: 0, hitAt: 0, since: now, tier, impacts: [], crackCache: null, dir: 1 });
       }
     this.layerCleared = false;
     this.wallAt = now;
     this.onResize();
-  }
-
-  private makeCracks(): [number, number, number, number][] {
-    const out: [number, number, number, number][] = [];
-    let x = 0.5;
-    let y = 0.5;
-    for (let i = 0; i < 9; i++) {
-      const nx = Math.max(0.05, Math.min(0.95, x + (this.ctx.rng() - 0.5) * 0.5));
-      const ny = Math.max(0.05, Math.min(0.95, y + (this.ctx.rng() - 0.5) * 0.6));
-      out.push([x, y, nx, ny]);
-      if (i % 3 === 2) {
-        x = 0.5;
-        y = 0.5;
-      } else {
-        x = nx;
-        y = ny;
-      }
-    }
-    return out;
   }
 
   protected onResize(): void {
@@ -146,7 +143,6 @@ export class SmashBreakerMode extends BaseMode implements ModeEngine {
     });
     // MỌI viên gạch cùng một cỡ chữ (theo viên nhỏ nhất), tối đa 2 dòng, quá dài thì "…" — không bao giờ cắt chữ
     this.labelPx = Math.max(12, Math.min(bh * 0.2, bw * 0.15, this.u * 0.75));
-    clearBrickCache();
   }
 
   update(now: number): ModeTick {
@@ -284,14 +280,13 @@ export class SmashBreakerMode extends BaseMode implements ModeEngine {
     const spr = brickSprite(col, w, h, b.tier, !!t.special, KIDS);
     c.drawImage(spr, 0, 0, w, h);
     if (t.special) {
-      // lõi năng lượng phát sáng (nhịp) + sao nhận diện
+      // lõi năng lượng phát sáng (nhịp) dùng sprite đệm + sao nhận diện (không tạo radialGradient mỗi khung)
       const pulse = 0.55 + 0.45 * Math.sin(now / 260);
-      const rg = c.createRadialGradient(f.fw / 2, f.fh / 2, 1, f.fw / 2, f.fh / 2, Math.max(f.fw, f.fh) * 0.55);
-      rg.addColorStop(0, `rgba(255,246,200,${0.55 * pulse})`);
-      rg.addColorStop(1, "rgba(255,200,60,0)");
-      c.fillStyle = rg;
-      c.fillRect(0, 0, f.fw, f.fh);
+      const rad = Math.max(f.fw, f.fh) * 0.55;
       c.save();
+      c.globalAlpha = 0.55 * pulse;
+      c.drawImage(specialGlowSprite(), f.fw / 2 - rad, f.fh / 2 - rad, rad * 2, rad * 2);
+      c.globalAlpha = 1;
       c.translate(Math.min(f.fw, f.fh) * 0.2, Math.min(f.fw, f.fh) * 0.2);
       c.rotate(now / 900);
       starPath(c, Math.min(f.fw, f.fh) * 0.1);
@@ -299,24 +294,24 @@ export class SmashBreakerMode extends BaseMode implements ModeEngine {
       c.fill();
       c.restore();
     }
-    // vết nứt (trong mặt trước)
-    c.save();
-    c.beginPath();
-    c.roundRect(0, 0, f.fw, f.fh, f.r);
-    c.clip();
-    drawCracks(c, b.impacts, state, f.fw, f.fh, col, b.tier, this.u);
-    if (since < 120) {
-      // loé sáng ngắn tại điểm đấm
-      const imp = b.impacts[b.impacts.length - 1];
-      if (imp) {
-        const fl = c.createRadialGradient(imp.x * f.fw, imp.y * f.fh, 1, imp.x * f.fw, imp.y * f.fh, this.u * 0.9);
-        fl.addColorStop(0, `rgba(255,255,255,${0.75 * (1 - since / 120)})`);
-        fl.addColorStop(1, "rgba(255,255,255,0)");
-        c.fillStyle = fl;
-        c.fillRect(0, 0, f.fw, f.fh);
-      }
+    // vết nứt (đã giới hạn trong 0.02..0.98 mặt trước → không cần c.clip() tốn GPU mỗi khung cho 10–15 gạch)
+    if (state >= 2 && b.impacts.length) {
+      b.crackCache = drawCracks(c, b.impacts, state, f.fw, f.fh, col, b.tier, this.u, b.crackCache);
     }
-    c.restore();
+    if (since < 120 && b.impacts.length) {
+      // loé sáng ngắn tại điểm đấm (chỉ clip đúng 120 ms sau cú đấm)
+      const imp = b.impacts[b.impacts.length - 1];
+      c.save();
+      c.beginPath();
+      c.roundRect(0, 0, f.fw, f.fh, f.r);
+      c.clip();
+      const fl = c.createRadialGradient(imp.x * f.fw, imp.y * f.fh, 1, imp.x * f.fw, imp.y * f.fh, this.u * 0.9);
+      fl.addColorStop(0, `rgba(255,255,255,${0.75 * (1 - since / 120)})`);
+      fl.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = fl;
+      c.fillRect(0, 0, f.fw, f.fh);
+      c.restore();
+    }
     // CHỮ GẮN TRÊN MẶT GẠCH: đậm vừa (800), viền mảnh theo màu gạch, tự xuống 1–3 dòng, không méo theo vật thể
     const hpZone = Math.max(10, f.fh * 0.2);
     if (t.label)

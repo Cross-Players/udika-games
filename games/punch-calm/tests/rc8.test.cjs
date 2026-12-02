@@ -271,3 +271,45 @@ test("RC8-14: RecoveryPlanner KHÔNG reset bộ đếm mở lại camera quá s�
   assert.doesNotMatch(checkFn, /this\.planner\.reset\(\)/, "check() không được gọi planner.reset() sớm");
   assert.match(checkFn, /this\.planner\.observe\(state, now\)/);
 });
+
+test("RC8-15: Diag đa tab — tab /diag mở sẵn không bao giờ ghi đè mất log phiên chơi của tab game", () => {
+  const { Diag } = require(`${B}/diag/diag.js`);
+  const m = new Map();
+  const store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
+  // Tab 1 (game) khởi động và ghi log chơi boss
+  const tabGame = new Diag(store, "b1");
+  tabGame.phase("PLAYING", { game: "boss" });
+  // Tab 2 (/diag) mở ra ở thời điểm này
+  const tabDiag = new Diag(store, "b1");
+  tabDiag.phase("APP_READY");
+  // Sau đó Tab 1 chơi tiếp smash và ghi log
+  tabGame.phase("PLAYING", { game: "smash" });
+  tabGame.event("perf_slow", { game: "smash", frameMs: 55, inferMs: 90 });
+  tabGame.flush();
+  // Tab 2 (/diag) bị reload (markClean/pagehide) rồi export → phải GIỮ NGUYÊN log smash của Tab 1
+  tabDiag.markClean("pagehide");
+  const exported = JSON.parse(tabDiag.export());
+  assert.ok(exported.log.some((e) => e.type === "phase" && e.data?.game === "smash"), "log smash không được mất khi tab /diag flush");
+  assert.ok(exported.log.some((e) => e.type === "perf_slow" && e.data?.game === "smash"), "sự kiện perf_slow phải còn trong bản xuất");
+});
+
+test("RC8-16: tối ưu smash — không gọi clearBrickCache trong onResize, không clip roundRect vô điều kiện mỗi khung, ShardPool đếm active đúng", () => {
+  const smashSrc = fs.readFileSync(path.join(ROOT, "src/modes/smash.ts"), "utf8");
+  const onResize = smashSrc.slice(smashSrc.indexOf("protected onResize()"), smashSrc.indexOf("update(now: number)"));
+  assert.doesNotMatch(onResize, /clearBrickCache\(\)/, "onResize không được xoá toàn bộ cache gạch giữa ván");
+  const drawBrick = smashSrc.slice(smashSrc.indexOf("private drawBrick("));
+  const flashIdx = drawBrick.indexOf("if (since < 120");
+  assert.ok(flashIdx > 0);
+  assert.doesNotMatch(drawBrick.slice(0, flashIdx), /\bc\.clip\(\);/, "không clip roundRect vô điều kiện trước nhánh 120 ms");
+  assert.match(drawBrick.slice(flashIdx), /\bc\.clip\(\);/, "chỉ clip roundRect trong 120 ms loé sáng cú đấm");
+  const { ShardPool } = require(`${B}/modes/crystalWall.js`);
+  const pool = new ShardPool(60);
+  let s = 1;
+  const rng = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  pool.shatter(0, 0, 100, 60, 0.5, 0.5, "#38bdf8", 1, 40, 100, rng);
+  assert.ok(pool.active > 0);
+  // giả lập vẽ ở thời điểm mọi mảnh đã hết hạn (now = 5000) → active tự giảm về 0
+  const noopCtx = { save() {}, restore() {}, beginPath() {}, arc() {}, stroke() {}, translate() {}, rotate() {}, scale() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {} };
+  pool.draw(noopCtx, 5000, 16);
+  assert.equal(pool.active, 0);
+});

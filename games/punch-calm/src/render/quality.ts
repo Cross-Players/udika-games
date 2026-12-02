@@ -78,7 +78,7 @@ export function lowerQualityLive(target: Quality): void {
 
 /** Bảng thông số dùng chung cho các trò */
 export const QUALITY_SPEC: Record<Quality, { shards: number; chips: number; glow: boolean; shadow: boolean; crackDetail: number; maxParticles: number }> = {
-  low: { shards: 6, chips: 3, glow: false, shadow: false, crackDetail: 0.6, maxParticles: 60 },
-  medium: { shards: 11, chips: 6, glow: true, shadow: true, crackDetail: 0.85, maxParticles: 140 },
-  high: { shards: 16, chips: 9, glow: true, shadow: true, crackDetail: 1, maxParticles: 220 },
+  low: { shards: 5, chips: 2, glow: false, shadow: false, crackDetail: 0.6, maxParticles: 45 },
+  medium: { shards: 9, chips: 4, glow: true, shadow: true, crackDetail: 0.85, maxParticles: 85 },
+  high: { shards: 12, chips: 6, glow: true, shadow: true, crackDetail: 1, maxParticles: 120 },
 };
