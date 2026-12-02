@@ -131,15 +131,14 @@ export class PoseTracker implements FistTracker {
     readonly source: "local" | "cdn",
   ) {}
 
-  static async create(cpuOnly = false): Promise<PoseTracker> {
+  static async create(cpuOnly = false, numPoses = 3): Promise<PoseTracker> {
     const r = await tryAll("pose tracker", LOCAL_POSE, CDN_POSE, cpuOnly, async (wasm, model, d) => {
       const fileset = await FilesetResolver.forVisionTasks(wasm);
       return PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: model, delegate: d },
         runningMode: "VIDEO",
-        // nhận tới 3 người: để biết có người khác trong vùng chơi / chồng hình với người chơi (không đoán khi mơ hồ).
-        // Người chơi được chọn bằng PlayerLock (vùng chơi + liên tục quỹ đạo), không phải "người nổi bật nhất".
-        numPoses: 3,
+        // trạm sự kiện nhận tới 3 người để phát hiện người lạ vào vùng chơi; chơi cá nhân trên điện thoại chỉ cần 1 người (giảm tải GPU/CPU)
+        numPoses,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
@@ -249,6 +248,6 @@ export class HandTracker implements FistTracker {
 }
 
 /** Tạo bộ nhận diện theo chế độ */
-export function createTracker(mode: TrackingMode, cpuOnly = false): Promise<FistTracker> {
-  return mode === "pose" ? PoseTracker.create(cpuOnly) : HandTracker.create(cpuOnly);
+export function createTracker(mode: TrackingMode, cpuOnly = false, numPoses = 3): Promise<FistTracker> {
+  return mode === "pose" ? PoseTracker.create(cpuOnly, numPoses) : HandTracker.create(cpuOnly);
 }

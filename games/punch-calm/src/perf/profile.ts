@@ -55,7 +55,12 @@ export function chooseProfile(env: Env, caps: Caps, crashes: number, lastCrashDe
     const strong = (caps.memoryGB ?? 4) >= 6 && caps.cores >= 6;
     return { profile: strong ? PROFILES.BALANCED : PROFILES.SAFE, reason: `điện thoại/máy tính bảng${strong ? " mạnh" : ""}` };
   }
-  if (caps.cores && caps.cores <= 2) return { profile: PROFILES.SAFE, reason: "máy ít lõi CPU" };
+  if (caps.cores && caps.cores <= 2) return { profile: caps.softwareWebgl ? { ...PROFILES.SAFE, delegate: "CPU" } : PROFILES.SAFE, reason: "máy ít lõi CPU" };
+  // Windows không bật tăng tốc phần cứng (SwiftShader / Microsoft Basic Render Driver): WebGL2 chạy giả lập chậm hơn WASM SIMD 10–30 lần
+  if (caps.softwareWebgl) {
+    const base = caps.cores >= 8 ? PROFILES.BALANCED : PROFILES.SAFE;
+    return { profile: { ...base, delegate: "CPU" }, reason: "WebGL phần mềm (SwiftShader/Basic Render) → AI CPU" };
+  }
   return { profile: caps.cores >= 8 ? PROFILES.HIGH : PROFILES.BALANCED, reason: "máy tính" };
 }
 

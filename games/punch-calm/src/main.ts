@@ -261,6 +261,7 @@ const pwa = new Pwa({
 pwa.init();
 game.onStateChange = (s) => {
   setStage(s);
+  camera?.setPaused(s === "paused");
   // dấu giai đoạn cho chẩn đoán / chống crash-loop (iOS có thể đóng trang không báo trước)
   if (s === "playing") diag().phase("PLAYING", { game: game.challenge?.mode ?? "clown", input: mode });
   else if (s === "over" || s === "menu") {

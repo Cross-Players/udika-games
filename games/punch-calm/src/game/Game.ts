@@ -1,4 +1,5 @@
 import { lockQuality } from "../render/quality";
+import { currentProfile, env } from "../perf/runtime";
 import { DEFAULT_RIMS } from "../theme/theme";
 import { dark, light } from "../art/party";
 import { preloadFonts } from "../ui/fonts";
@@ -462,8 +463,16 @@ export class Game {
   /** rc.8: gọi mỗi khung đang chơi (theo dõi hiệu năng / lưu checkpoint) — không ảnh hưởng luật chơi */
   onFrame: ((now: number) => void) | null = null;
 
+  private lastLoopAt = 0;
+
   private loop(now: number): void {
     this.raf = 0;
+    // điện thoại ở hồ sơ SAFE (vd iPhone Safari): giữ ổn định ~30 fps khi đang chơi để giảm 50% tải GPU Process & tránh nóng máy
+    if ((env.ios || env.android) && currentProfile().name === "SAFE" && this.state === "playing" && this.lastLoopAt > 0 && now - this.lastLoopAt < 28) {
+      this.ensureLoop();
+      return;
+    }
+    this.lastLoopAt = now;
     try {
       this.frame(now);
       if (this.state === "playing") this.onFrame?.(now);

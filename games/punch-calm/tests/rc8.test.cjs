@@ -211,3 +211,12 @@ test("RC8-12: Safari rVFC giữ meta.mediaTime=0 trên MediaStream vẫn nhận 
   // Video chưa sẵn sàng → luôn false
   assert.equal(isFreshFrame({ ...base, readyState: 1, meta: { mediaTime: 0, presentedFrames: 2 } }), false);
 });
+
+test("RC8-13: Windows dùng WebGL phần mềm (SwiftShader / Microsoft Basic Render) tự chuyển thẳng AI CPU", () => {
+  const { chooseProfile } = require(`${B}/perf/profile.js`);
+  const { detectEnv } = require(`${B}/env/capabilities.js`);
+  const win = detectEnv(UA.chromeWin, 0);
+  const sw = chooseProfile(win, caps({ softwareWebgl: true, cores: 8 }), 0, undefined, null);
+  assert.equal(sw.profile.delegate, "CPU");
+  assert.equal(sw.profile.name, "BALANCED");
+});

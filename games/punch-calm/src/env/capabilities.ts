@@ -36,6 +36,8 @@ export interface Caps {
   wasm: boolean;
   wasmSimd: boolean;
   webgl2: boolean;
+  /** WebGL2 chạy giả lập phần mềm (SwiftShader / Microsoft Basic Render Driver trên Windows) — AI nên dùng CPU WASM SIMD */
+  softwareWebgl?: boolean;
   worker: boolean;
   storage: boolean;
   websocket: boolean;
@@ -61,11 +63,17 @@ export function detectCaps(): Caps {
     /* không hỗ trợ */
   }
   let webgl2 = false;
+  let softwareWebgl = false;
   try {
     // KHÔNG giữ context: tạo, kiểm tra, huỷ ngay (tránh tốn bộ nhớ GPU trên iPhone)
     const c = document.createElement("canvas");
     const gl = c.getContext("webgl2") as WebGL2RenderingContext | null;
     webgl2 = !!gl;
+    if (gl) {
+      const dbg = gl.getExtension("WEBGL_debug_renderer_info") as { UNMASKED_RENDERER_WEBGL: number } | null;
+      const ren = String((dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) ?? "");
+      softwareWebgl = /SwiftShader|llvmpipe|Microsoft Basic Render|Software Renderer|ANGLE.*SwiftShader/i.test(ren);
+    }
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
   } catch {
     /* không hỗ trợ */
@@ -86,6 +94,7 @@ export function detectCaps(): Caps {
     wasm,
     wasmSimd,
     webgl2,
+    softwareWebgl,
     worker: typeof Worker === "function",
     storage,
     websocket: typeof WebSocket === "function",
