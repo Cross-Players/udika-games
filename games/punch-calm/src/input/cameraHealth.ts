@@ -120,3 +120,27 @@ export class RecoveryPlanner {
     return { kind: "reopen", attempt };
   }
 }
+
+/**
+ * Xác định khung video có phải khung MỚI để tránh chạy AI lặp lại trên cùng một khung.
+ * Safari (WebKit) thường giữ meta.mediaTime === 0 trên MediaStream trực tiếp dù rVFC chỉ gọi khi có khung mới
+ * và meta.presentedFrames tăng dần — nên khi có meta từ rVFC phải xét presentedFrames trước.
+ */
+export function isFreshFrame(p: {
+  readyState: number;
+  videoWidth: number;
+  paused: boolean;
+  currentTime: number;
+  streamAlive: boolean;
+  lastVideoTime: number;
+  lastRvfcFrames: number;
+  meta?: { mediaTime: number; presentedFrames: number };
+}): boolean {
+  if (p.readyState < 2 || p.videoWidth <= 0) return false;
+  if (p.meta) {
+    if (p.meta.presentedFrames !== p.lastRvfcFrames) return true;
+    if (p.meta.mediaTime > 0 && p.meta.mediaTime !== p.lastVideoTime) return true;
+    return p.meta.presentedFrames === 0;
+  }
+  return p.currentTime !== p.lastVideoTime || (p.currentTime === 0 && !p.paused && p.streamAlive);
+}

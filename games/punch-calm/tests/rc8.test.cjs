@@ -193,3 +193,21 @@ test("RC8-11: đang chạy mà mất stream (mở lại thất bại) vẫn là 
   const src = fs.readFileSync(path.join(ROOT, "src/input/cameraInput.ts"), "utf8");
   assert.match(src, /track: \(!tr \? \(this\.reviving \? "none" : "ended"\)/);
 });
+
+test("RC8-12: Safari rVFC giữ meta.mediaTime=0 trên MediaStream vẫn nhận biết đúng khung mới (không kẹt AI chậm)", () => {
+  const { isFreshFrame } = require(`${B}/input/cameraHealth.js`);
+  const base = { readyState: 4, videoWidth: 640, paused: false, currentTime: 1.5, streamAlive: true, lastVideoTime: 0, lastRvfcFrames: 1 };
+  // Safari: mediaTime luôn = 0 nhưng presentedFrames tăng 1 → 2 → 3
+  assert.equal(isFreshFrame({ ...base, meta: { mediaTime: 0, presentedFrames: 2 } }), true);
+  // Safari bản cũ hơn: cả mediaTime lẫn presentedFrames đều = 0 trong callback rVFC
+  assert.equal(isFreshFrame({ ...base, lastRvfcFrames: 0, meta: { mediaTime: 0, presentedFrames: 0 } }), true);
+  // Khung trùng trong rVFC (presentedFrames và mediaTime đều không đổi) → bỏ qua
+  assert.equal(isFreshFrame({ ...base, lastVideoTime: 1.5, lastRvfcFrames: 5, meta: { mediaTime: 1.5, presentedFrames: 5 } }), false);
+  // Chế độ rAF: không xử lý lặp cùng một currentTime > 0
+  assert.equal(isFreshFrame({ ...base, lastVideoTime: 1.5 }), false);
+  assert.equal(isFreshFrame({ ...base, currentTime: 1.533, lastVideoTime: 1.5 }), true);
+  // Chế độ rAF khi currentTime bị kẹt ở 0 trên live stream vẫn cho chạy
+  assert.equal(isFreshFrame({ ...base, currentTime: 0, lastVideoTime: 0 }), true);
+  // Video chưa sẵn sàng → luôn false
+  assert.equal(isFreshFrame({ ...base, readyState: 1, meta: { mediaTime: 0, presentedFrames: 2 } }), false);
+});
