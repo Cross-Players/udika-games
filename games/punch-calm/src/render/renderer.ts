@@ -1,4 +1,5 @@
 import { currentProfile, maxDpr } from "../perf/runtime";
+import { QUALITY_SPEC, quality } from "./quality";
 import { liveScene, paintScene } from "../modes/scenes";
 import { GAME_TONE } from "../ui/tokens";
 import { UI_FONT } from "../ui/fonts";
@@ -697,8 +698,10 @@ export class Renderer {
     const bulbY = top + rimH * 0.5;
     const bulbR = Math.max(1.8, b.w * 0.022);
     ctx.save();
-    ctx.shadowColor = "#fef08a";
-    ctx.shadowBlur = bulbR * 3;
+    if (QUALITY_SPEC[quality()].shadow) {
+      ctx.shadowColor = "#fef08a";
+      ctx.shadowBlur = Math.min(8, bulbR * 2.5);
+    }
     ctx.fillStyle = "#fef9c3";
     for (let k = 0; k < bulbs; k++) {
       const bx = rimX + rimW * (0.09 + (0.82 * k) / (bulbs - 1));
@@ -799,9 +802,11 @@ export class Renderer {
     const { ctx } = this;
     ctx.save();
     ctx.translate(x, y);
-    ctx.shadowColor = "rgba(0,0,0,0.35)";
-    ctx.shadowBlur = r * 0.4;
-    ctx.shadowOffsetY = r * 0.12;
+    if (QUALITY_SPEC[quality()].shadow) {
+      ctx.shadowColor = "rgba(0,0,0,0.35)";
+      ctx.shadowBlur = Math.min(8, r * 0.35);
+      ctx.shadowOffsetY = r * 0.12;
+    }
     starPath(ctx, r);
     const g = ctx.createLinearGradient(0, -r, 0, r);
     g.addColorStop(0, "#fef08a");
@@ -1160,8 +1165,10 @@ export class Renderer {
       ctx.globalAlpha = fade * (0.7 + 0.3 * (depth + 1) / 2);
       ctx.translate(Math.cos(a) * rx, cy + depth * ry);
       ctx.rotate(spin * 1.5 + k);
-      ctx.shadowColor = "rgba(253,224,71,0.9)";
-      ctx.shadowBlur = size * 0.8;
+      if (QUALITY_SPEC[quality()].shadow) {
+        ctx.shadowColor = "rgba(253,224,71,0.9)";
+        ctx.shadowBlur = Math.min(10, size * 0.6);
+      }
       starPath(ctx, size);
       ctx.lineWidth = Math.max(2, size * 0.28);
       ctx.strokeStyle = "#fff";

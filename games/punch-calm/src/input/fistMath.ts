@@ -9,7 +9,7 @@ export const POSE_IDX = {
   left: { elbow: 13, wrist: 15, pinky: 17, index: 19 },
   right: { elbow: 14, wrist: 16, pinky: 18, index: 20 },
 } as const;
-export const MIN_VISIBILITY = 0.5;
+export const MIN_VISIBILITY = 0.32;
 
 /**
  * Nắm tay ≈ 30% cổ tay + 70% trung điểm gốc ngón trỏ/út (mô hình suy ra từ cẳng tay kể cả khi bị găng che),

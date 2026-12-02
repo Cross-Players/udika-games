@@ -70,6 +70,12 @@ export function quality(): Quality {
   return locked;
 }
 
+/** Chỉ hạ mức đồ hoạ khi PerformanceManager phát hiện máy quá tải kéo dài (không bao giờ tăng giữa ván) */
+export function lowerQualityLive(target: Quality): void {
+  const rank = { low: 0, medium: 1, high: 2 } as const;
+  if (rank[target] < rank[locked]) locked = target;
+}
+
 /** Bảng thông số dùng chung cho các trò */
 export const QUALITY_SPEC: Record<Quality, { shards: number; chips: number; glow: boolean; shadow: boolean; crackDetail: number; maxParticles: number }> = {
   low: { shards: 6, chips: 3, glow: false, shadow: false, crackDetail: 0.6, maxParticles: 60 },

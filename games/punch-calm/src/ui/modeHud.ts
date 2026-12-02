@@ -20,7 +20,9 @@ export class ModeHud {
   private progText = el("span", "");
   private hint = el("div", "mh-hint");
   private last = 0;
+  private lastLayout = 0;
   private sig = "";
+  private layoutSig = "";
 
   constructor(parent: HTMLElement) {
     this.root = el("div", "mode-hud");
@@ -45,17 +47,17 @@ export class ModeHud {
     }
     const show = g.state !== "menu";
     this.root.hidden = !show;
-    if (!show || now - this.last < 120) return;
+    if (!show || now - this.last < 150) return;
     this.last = now;
-    // vùng NHIỆM VỤ nằm ngay dưới HUD thật (HUD có thể xuống 2 dòng trên điện thoại) — không đè lên nhau
-    const hb = document.getElementById("hud")?.getBoundingClientRect();
-    const top = Math.round(hb && hb.height ? hb.bottom + 6 : 8);
-    if (this.root.style.top !== `${top}px`) this.root.style.top = `${top}px`;
     const rs = g.rewards;
     const ext = g.score.stats.ext;
+    let visChanged = false;
     const set = (e: HTMLElement, text: string, hidden = false) => {
       if (e.textContent !== text) e.textContent = text;
-      e.hidden = hidden;
+      if (e.hidden !== hidden) {
+        e.hidden = hidden;
+        visChanged = true;
+      }
     };
     set(this.title, c.title);
     const rewardsOn = !!rs && (rs.cfg.enabled || c.mode === "hunt");
@@ -70,21 +72,32 @@ export class ModeHud {
       const gl = boostLabel(pk.gold, now, t("mh.itemsUnit"));
       set(this.gold, gl ? `✨ GOLD ${gl}` : "", !gl);
       const energyOn = rs.cfg.powerEnabled && rs.cfg.energy.enabled;
-      this.energy.hidden = !energyOn;
+      if (this.energy.hidden !== !energyOn) {
+        this.energy.hidden = !energyOn;
+        visChanged = true;
+      }
       if (energyOn) {
         const k = Math.min(1, pk.energy / Math.max(1, pk.energyMax));
-        this.energyFill.style.width = `${Math.round(k * 100)}%`;
-        this.energy.title = `ENERGY ${Math.round(k * 100)}%`;
-        this.energy.dataset.label = t("mh.energy", { n: Math.round(k * 100) });
+        const wStr = `${Math.round(k * 100)}%`;
+        if (this.energyFill.style.width !== wStr) {
+          this.energyFill.style.width = wStr;
+          this.energy.title = `ENERGY ${wStr}`;
+          this.energy.dataset.label = t("mh.energy", { n: Math.round(k * 100) });
+        }
       }
     } else {
+      if (!this.power.hidden || !this.gold.hidden || !this.energy.hidden) visChanged = true;
       this.power.hidden = this.gold.hidden = this.energy.hidden = true;
     }
     const pr = g.mode.progress();
-    this.prog.hidden = !pr;
+    if (this.prog.hidden !== !pr) {
+      this.prog.hidden = !pr;
+      visChanged = true;
+    }
     if (pr) {
-      this.progFill.style.width = `${Math.round(Math.max(0, Math.min(1, pr.value)) * 100)}%`;
-      this.progFill.style.background = pr.color;
+      const wStr = `${Math.round(Math.max(0, Math.min(1, pr.value)) * 100)}%`;
+      if (this.progFill.style.width !== wStr) this.progFill.style.width = wStr;
+      if (this.progFill.style.background !== pr.color) this.progFill.style.background = pr.color;
       set(this.progText, pr.label);
     }
     const hint = g.mode.nextHint(g.elapsed, g.options.durationS * 1000);
@@ -92,19 +105,27 @@ export class ModeHud {
     if (sig !== this.sig) {
       this.sig = sig;
       set(this.hint, hint, !hint);
+      visChanged = true;
     }
-    // báo cho Game biết mép dưới khối nhiệm vụ → vùng CHƠI bắt đầu bên dưới (không gì được đè lên nhiệm vụ)
-    const r = this.root.getBoundingClientRect();
-    if (r.height) {
-      // Arena: dải điểm trực tiếp nằm ngay dưới khối nhiệm vụ và cũng được tính vào vùng cấm → không đè mục tiêu
-      const strip = document.querySelector<HTMLElement>(".arena-strip:not([hidden])");
-      let bottom = r.bottom;
-      if (strip) {
-        const top = Math.round(r.bottom + 6);
-        if (strip.style.top !== `${top}px`) strip.style.top = `${top}px`;
-        bottom = top + strip.offsetHeight;
+    // chỉ đo lại getBoundingClientRect khi bố cục HUD đổi hoặc định kỳ 1 giây (tránh forced layout reflow 8 lần/giây)
+    const lSig = `${c.title}|${visChanged ? now : ""}`;
+    if (visChanged || lSig !== this.layoutSig || now - this.lastLayout >= 1000) {
+      this.lastLayout = now;
+      this.layoutSig = `${c.title}|`;
+      const hb = document.getElementById("hud")?.getBoundingClientRect();
+      const top = Math.round(hb && hb.height ? hb.bottom + 6 : 8);
+      if (this.root.style.top !== `${top}px`) this.root.style.top = `${top}px`;
+      const r = this.root.getBoundingClientRect();
+      if (r.height) {
+        const strip = document.querySelector<HTMLElement>(".arena-strip:not([hidden])");
+        let bottom = r.bottom;
+        if (strip) {
+          const sTop = Math.round(r.bottom + 6);
+          if (strip.style.top !== `${sTop}px`) strip.style.top = `${sTop}px`;
+          bottom = sTop + strip.offsetHeight;
+        }
+        g.setReservedTop(Math.round(bottom + 8));
       }
-      g.setReservedTop(Math.round(bottom + 8));
     }
   }
 }

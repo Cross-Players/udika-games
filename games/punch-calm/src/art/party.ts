@@ -691,6 +691,7 @@ export interface PrintInk {
   strokeW?: number;
 }
 const printCache = new Map<string, HTMLCanvasElement>();
+const fitCache = new Map<string, { px: number; lines: string[] }>();
 
 function balanced(c: C, words: string[], n: number): string[] {
   if (n <= 1 || words.length < n) return [words.join(" ")];
@@ -710,14 +711,22 @@ function balanced(c: C, words: string[], n: number): string[] {
   return best;
 }
 
-/** Chọn cỡ + cách xuống dòng lớn nhất vừa khung boxW × boxH */
+/** Chọn cỡ + cách xuống dòng lớn nhất vừa khung boxW × boxH (có cache tránh gọi measureText mỗi khung) */
 export function fitText(c: C, text: string, boxW: number, boxH: number, weight = 900, maxPx = 64, minPx = 9, maxLines = 3): { px: number; lines: string[] } {
+  const fkey = `${text}|${Math.round(boxW)}|${Math.round(boxH)}|${weight}|${Math.round(maxPx)}|${minPx}|${maxLines}`;
+  const hit = fitCache.get(fkey);
+  if (hit) return hit;
+  if (fitCache.size > 240) fitCache.clear();
   const words = text.trim().split(/\s+/).filter(Boolean);
   for (let px = Math.floor(maxPx); px >= minPx; px--) {
     c.font = `${weight} ${px}px ${UI_FONT}`;
     for (let n = 1; n <= Math.min(maxLines, Math.max(1, words.length)); n++) {
       const lines = balanced(c, words, n);
-      if (lines.length * px * 1.08 <= boxH && lines.every((l) => c.measureText(l).width <= boxW)) return { px, lines };
+      if (lines.length * px * 1.08 <= boxH && lines.every((l) => c.measureText(l).width <= boxW)) {
+        const res = { px, lines };
+        fitCache.set(fkey, res);
+        return res;
+      }
     }
   }
   // quá dài kể cả ở cỡ nhỏ nhất: 2 dòng + rút gọn có dấu "…"
@@ -727,7 +736,9 @@ export function fitText(c: C, text: string, boxW: number, boxH: number, weight =
     while (s.length > 1 && c.measureText(s).width > boxW) s = s.slice(0, -2) + "…";
     return s;
   });
-  return { px: minPx, lines };
+  const res = { px: minPx, lines };
+  fitCache.set(fkey, res);
+  return res;
 }
 
 export function printOn(c: C, text: string, cx: number, cy: number, boxW: number, boxH: number, ink: PrintInk, curve = 0): void {

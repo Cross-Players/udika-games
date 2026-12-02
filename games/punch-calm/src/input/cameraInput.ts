@@ -22,10 +22,12 @@ export type TrackBlock =
   | { reason: "no-player" | "many" | "ambiguous" | "left-zone" | "expired" | "no-hands" }
   | { reason: "quality"; issues: QualityVerdict["issues"] };
 
-/** Mất người chơi / mơ hồ liên tục chừng này mới chặn (một vài khung lỗi không dừng ván) */
-const PLAYER_HOLD_MS = 500;
-/** Có người chơi nhưng không thấy tay nào liên tục chừng này → chặn */
-const HANDS_HOLD_MS = 1500;
+/** Mất người chơi / mơ hồ liên tục chừng này mới chặn (một vài khung lỗi / cú đấm nhanh không dừng ván) */
+const PLAYER_HOLD_MS = 1000;
+/** Có người chơi nhưng không thấy tay nào liên tục chừng này → chặn (chỉ ở chế độ trạm / thi chính thức) */
+const HANDS_HOLD_MS = 3500;
+/** Lấy mẫu chất lượng hình (ms) — giãn nhịp để tránh ép GPU readback liên tục trên Chrome */
+const QUALITY_SAMPLE_MS = 1500;
 /** Đủ điều kiện liên tục chừng này mới bỏ chặn */
 const CLEAR_MS = 300;
 
@@ -132,6 +134,9 @@ export class CameraInput implements InputSource {
   private useRaf = false;
   private rvfcWaitSince = 0;
   private lastProcessAt = 0;
+  private lastInferStart = 0;
+  private lastInferDur = 0;
+  private strictStation = false;
   /** phiên stream: kết quả mở camera / sự kiện track của phiên cũ bị bỏ qua */
   private streamToken = 0;
   /** chi tiết trạng thái (Diagnostics / màn hình nhân viên) */
@@ -210,7 +215,7 @@ export class CameraInput implements InputSource {
     this.beginScoring();
     this.startChain();
     this.watchdog ||= window.setInterval(this.check, CHECK_MS);
-    this.qTimer ||= window.setInterval(this.sampleQuality, 500);
+    this.qTimer ||= window.setInterval(this.sampleQuality, QUALITY_SAMPLE_MS);
   }
 
   stop(): void {
@@ -220,6 +225,8 @@ export class CameraInput implements InputSource {
     this.hands = [];
     this.lastProcessAt = 0;
     this.rvfcWaitSince = 0;
+    this.lastInferStart = 0;
+    this.lastInferDur = 0;
     window.clearInterval(this.watchdog);
     this.watchdog = 0;
     this.lock.release(); // hết lượt: xoá dữ liệu theo dõi của người chơi cũ
@@ -242,10 +249,12 @@ export class CameraInput implements InputSource {
     this.scoring = false;
     this.lastVideoFrameAt = this.lastInferAt = performance.now();
     this.lock.release();
-    this.lock.zone = loadStation().zone;
+    const st = loadStation();
+    this.strictStation = st.stationMode || st.official;
+    this.lock.zone = st.zone;
     this.startChain();
     this.watchdog ||= window.setInterval(this.check, CHECK_MS);
-    this.qTimer ||= window.setInterval(this.sampleQuality, 500);
+    this.qTimer ||= window.setInterval(this.sampleQuality, QUALITY_SAMPLE_MS);
   }
 
   private warmed = false;
@@ -310,7 +319,9 @@ export class CameraInput implements InputSource {
     this.scoring = true;
     this.lastProcessAt = 0;
     this.resetGate();
-    this.lock.zone = loadStation().zone;
+    const st = loadStation();
+    this.strictStation = st.stationMode || st.official;
+    this.lock.zone = st.zone;
   }
 
   private resetGate(): void {
@@ -343,7 +354,7 @@ export class CameraInput implements InputSource {
         want = { reason: issue === "missing" ? "no-player" : (issue as "many" | "ambiguous" | "left-zone") };
     } else {
       this.issueSince = -1;
-      if (handsSeen === 0) {
+      if (this.strictStation && handsSeen === 0) {
         if (this.handsMissingSince < 0) this.handsMissingSince = now;
         if (now - this.handsMissingSince >= HANDS_HOLD_MS) want = { reason: "no-hands" };
       } else this.handsMissingSince = -1;
@@ -494,6 +505,7 @@ export class CameraInput implements InputSource {
   private startChain(): void {
     const id = ++this.chain;
     // ân hạn cho chuỗi mới: chưa xử lý khung nào không có nghĩa là AI chậm
+    this.lastInferStart = 0;
     this.lastInferAt = Math.max(this.lastInferAt, performance.now());
     this.tick(id);
   }
@@ -647,30 +659,37 @@ export class CameraInput implements InputSource {
       if (fresh && this.tracker && !this.switchingCpu) {
         this.lastVideoTime = mediaTime;
         const t = performance.now();
-        if (meta) {
-          latency.framesPresented(meta.presentedFrames, t);
-          if (this.lastPresented && meta.presentedFrames - this.lastPresented > 1) latency.skipped += meta.presentedFrames - this.lastPresented - 1;
-          this.lastPresented = meta.presentedFrames;
-        }
-        // Thời điểm camera CHỤP khung này (nếu trình duyệt cho biết) — dùng làm mốc thời gian của cú đấm,
-        // để độ tuổi kết quả AI và độ trễ đo được là thật, không phải lúc xử lý xong.
-        const capture = meta?.captureTime && meta.captureTime <= t && t - meta.captureTime < 1000 ? meta.captureTime : (now ?? t);
-        latency.frameAge.push(t - capture);
-        this.process(capture);
-        const inf = performance.now() - t;
-        this.lastInferAt = performance.now();
-        if (inf >= SLOW_FRAME_MS) {
-          diag().event("inference_slow_frame", { ms: Math.round(inf), delegate: this.delegate, scoring: this.scoring });
-          if (this.tracker?.delegate === "GPU" && !this.switchingCpu && ++this.slowFrames >= 4) {
-            this.switchToCpu("slow_frames");
+        // Giới hạn chu kỳ suy luận AI thích ứng (tối đa ~30 fps, giữ tỉ lệ chiếm luồng chính < 50% để render luôn mượt)
+        const baseGap = currentProfile().name === "SAFE" || this.tracker.delegate === "CPU" ? 40 : 33;
+        const minGap = Math.min(80, Math.max(baseGap, this.lastInferDur * 1.15));
+        if (t - this.lastInferStart >= minGap) {
+          this.lastInferStart = t;
+          if (meta) {
+            latency.framesPresented(meta.presentedFrames, t);
+            if (this.lastPresented && meta.presentedFrames - this.lastPresented > 1) latency.skipped += meta.presentedFrames - this.lastPresented - 1;
+            this.lastPresented = meta.presentedFrames;
           }
-        } else {
-          this.slowFrames = 0;
+          // Thời điểm camera CHỤP khung này (nếu trình duyệt cho biết) — dùng làm mốc thời gian của cú đấm,
+          // để độ tuổi kết quả AI và độ trễ đo được là thật, không phải lúc xử lý xong.
+          const capture = meta?.captureTime && meta.captureTime <= t && t - meta.captureTime < 1000 ? meta.captureTime : (now ?? t);
+          latency.frameAge.push(t - capture);
+          this.process(capture);
+          const inf = performance.now() - t;
+          this.lastInferDur = inf;
+          this.lastInferAt = performance.now();
+          if (inf >= SLOW_FRAME_MS) {
+            diag().event("inference_slow_frame", { ms: Math.round(inf), delegate: this.delegate, scoring: this.scoring });
+            if (this.tracker?.delegate === "GPU" && !this.switchingCpu && ++this.slowFrames >= 4) {
+              this.switchToCpu("slow_frames");
+            }
+          } else {
+            this.slowFrames = 0;
+          }
+          latency.inference.push(inf);
+          if (this.scoring) perfManager.inference(inf);
+          latency.frameProcessed(t);
+          this.detectErrors = 0;
         }
-        latency.inference.push(inf);
-        if (this.scoring) perfManager.inference(inf);
-        latency.frameProcessed(t);
-        this.detectErrors = 0;
       }
     } catch (e) {
       this.onDetectError(e);
@@ -751,8 +770,7 @@ export class CameraInput implements InputSource {
         // CHỈ tay của người chơi đã khoá; khung mơ hồ / mất người → không có tay → không có cú đấm
         let f = this.lock.update(bodies, frameTime);
         if (f.issue === "expired") {
-          const st = loadStation();
-          if (!st.stationMode && !st.official && this.lock.relock(bodies, frameTime).ok) {
+          if (!this.strictStation && this.lock.relock(bodies, frameTime).ok) {
             f = this.lock.update(bodies, frameTime);
           }
         }

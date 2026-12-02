@@ -5,6 +5,7 @@ import { applyDom, lang, langSwitcher, onLang, renderRich, t, type I18nKey } fro
 import { breadcrumb, isChunkLoadError, logError, markBooted, setContextProvider } from "./telemetry/errorLog";
 import { IN_APP, IS_ANDROID, SYSTEM_BROWSER, chromeIntentUrl } from "./env/inApp";
 import { bootPerf, diag, getCaps, onProfileChange, perfManager } from "./perf/runtime";
+import { lowerQualityLive } from "./render/quality";
 import { cameraPlayable } from "./env/capabilities";
 import { Game } from "./game/Game";
 import { MouseInput } from "./input/mouseInput";
@@ -496,8 +497,11 @@ if (diag().previous) {
   setStatus(t("perf.recovered", { phase: pv.phase, score: cp?.score ? t("perf.recoveredScore", { score: String(cp.score) }) : "" }));
   breadcrumb(`recovered from abrupt close at ${pv.phase} → ${perfBoot.profile.name} (${perfBoot.reason})`);
 }
-// hồ sơ hiệu năng bị hạ giữa phiên (máy quá tải kéo dài) → vẽ lại với độ phân giải mới; hiệu ứng áp dụng từ ván sau
-onProfileChange(() => fit());
+// hồ sơ hiệu năng bị hạ giữa phiên (máy quá tải kéo dài) → hạ hiệu ứng ngay + vẽ lại với độ phân giải mới
+onProfileChange((p) => {
+  lowerQualityLive(p.gfx);
+  fit();
+});
 // theo dõi hiệu năng khi chơi + lưu checkpoint điểm 2 giây/lần (còn lại nếu trang bị đóng đột ngột)
 {
   let last = 0;

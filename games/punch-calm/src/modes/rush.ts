@@ -185,17 +185,20 @@ export class TargetRushMode extends BaseMode implements ModeEngine {
       c.closePath();
       c.fillStyle = sg;
       c.fill();
-      // người lớn: dải LED chạy quanh chân bục
+      // người lớn: dải LED chạy quanh chân bục (vẽ hai nét thay shadowBlur để giữ 60 fps ổn định trên Chrome)
       if (!KIDS) {
         c.save();
-        c.lineWidth = Math.max(2, r * 0.035);
-        c.strokeStyle = live ? light(col, 0.25) : "rgba(120,200,255,.35)";
-        if (live) {
-          c.shadowColor = col;
-          c.shadowBlur = r * 0.25;
-        }
         c.beginPath();
         c.ellipse(px, top + ph * 0.92, rx * 0.995, ry, 0, 0.05 * Math.PI, 0.95 * Math.PI);
+        if (live) {
+          c.globalAlpha = 0.28;
+          c.lineWidth = Math.max(5, r * 0.11);
+          c.strokeStyle = col;
+          c.stroke();
+          c.globalAlpha = 1;
+        }
+        c.lineWidth = Math.max(2, r * 0.035);
+        c.strokeStyle = live ? light(col, 0.25) : "rgba(120,200,255,.35)";
         c.stroke();
         c.restore();
       }
@@ -226,15 +229,20 @@ export class TargetRushMode extends BaseMode implements ModeEngine {
       c.ellipse(px, hy, hr, hry, 0, 0, Math.PI * 2);
       c.fillStyle = KIDS ? "#3a1460" : "#0b0a1d";
       c.fill();
-      // CHỮ IN LÊN THÂN TRƯỚC CỦA BỤC (dưới mép miệng, uốn theo thân trụ) — không bị miệng bục / vòng giờ che
+      // viền neon quanh miệng bục (vẽ hai nét nhẹ thay cho shadowBlur tốn GPU)
       if (!KIDS) {
         c.save();
-        c.lineWidth = Math.max(2, r * 0.05);
-        c.strokeStyle = live ? light(col, 0.35) : "rgba(140,210,255,.45)";
-        c.shadowColor = live ? col : "#5fd0ff";
-        c.shadowBlur = live ? r * 0.35 : r * 0.12;
         c.beginPath();
         c.ellipse(px, top, rx * 0.97, ry * 0.95, 0, 0, Math.PI * 2);
+        if (live) {
+          c.globalAlpha = 0.28;
+          c.lineWidth = Math.max(6, r * 0.14);
+          c.strokeStyle = col;
+          c.stroke();
+          c.globalAlpha = 1;
+        }
+        c.lineWidth = Math.max(2, r * 0.05);
+        c.strokeStyle = live ? light(col, 0.35) : "rgba(140,210,255,.45)";
         c.stroke();
         c.restore();
       }
@@ -242,7 +250,7 @@ export class TargetRushMode extends BaseMode implements ModeEngine {
         const ly = top + ry * 1.45 + (ph - ry * 0.45) * 0.5;
         if (KIDS) printOn(c, t.label.toUpperCase(), px, ly, rx * 1.45, ph * 0.66, { fill: "#ffffff", stroke: dark(padCol, 0.5), maxPx: Math.max(12, r * 0.28) * (this.c.gameplay.labelScale ?? 1), minPx: 9, maxLines: 2 }, 0.45);
         else {
-          // màn hình LED trên thân bục: nền kính tối, viền neon, chữ phát sáng — vừa khít, không méo mép
+          // màn hình LED trên thân bục: nền kính tối, viền neon, chữ sắc nét — không dùng shadowBlur mỗi khung
           const sw = rx * 1.5;
           const sh = Math.min(ph * 0.62, r * 0.36);
           c.save();
@@ -253,17 +261,16 @@ export class TargetRushMode extends BaseMode implements ModeEngine {
           sgr.addColorStop(1, "rgba(24,18,50,.92)");
           c.fillStyle = sgr;
           c.fill();
+          c.globalAlpha = 0.28;
+          c.lineWidth = Math.max(4, r * 0.07);
+          c.strokeStyle = col;
+          c.stroke();
+          c.globalAlpha = 1;
           c.lineWidth = Math.max(1.5, r * 0.025);
           c.strokeStyle = light(col, 0.3);
-          c.shadowColor = col;
-          c.shadowBlur = r * 0.18;
           c.stroke();
           c.restore();
-          c.save();
-          c.shadowColor = col;
-          c.shadowBlur = r * 0.12;
           printOn(c, t.label.toUpperCase(), px, ly, sw * 0.88, sh * 0.84, { fill: "#ffffff", stroke: dark(col, 0.35), maxPx: Math.max(12, r * 0.26) * (this.c.gameplay.labelScale ?? 1), minPx: 9, maxLines: 2 });
-          c.restore();
         }
       }
       // nhân vật bật lên
@@ -291,14 +298,17 @@ export class TargetRushMode extends BaseMode implements ModeEngine {
         const img = this.img(t.image);
         if (!KIDS && this.c.gameplay.rushLook === "board") drawBoard(c, px, feet, s, col, p.state, age, !!img);
         else if (!KIDS) {
-          // BẢN NGƯỜI LỚN: nhân vật "văn phòng" — vest tối, sơ mi trắng, cà vạt màu mục tiêu, kính râm; quầng neon khi sáng
-          c.save();
+          // BẢN NGƯỜI LỚN: nhân vật "văn phòng" — vest tối, sơ mi trắng, cà vạt màu mục tiêu, kính râm; quầng sáng nhẹ phía sau
           if (on) {
-            c.shadowColor = col;
-            c.shadowBlur = s * 0.25;
+            c.save();
+            c.globalAlpha = 0.22;
+            c.fillStyle = col;
+            c.beginPath();
+            c.arc(px, feet - s * 0.52, s * 0.52, 0, Math.PI * 2);
+            c.fill();
+            c.restore();
           }
           drawBuddy(c, px, feet, s, { color: mix(col, "#e9e4f5", 0.18), squash: sq, face: p.state === "hit" ? "hit" : p.state === "missed" ? "sad" : "cool", hat: "none", suit: light(col, 0.1), noShadow: true, wave: on, now, noArms: !!img });
-          c.restore();
         } else drawBuddy(c, px, feet, s, { color: col, squash: sq, face: p.state === "hit" ? "hit" : p.state === "missed" ? "sad" : "happy", hat: (["party", "crown", "ears", "helmet", "guard"] as const)[(p.pos.length + Math.floor(p.onAt / 1000)) % 5], hatColor: "#22d3ee", noShadow: true, wave: on, now, noArms: !!img });
         if (img) {
           c.save();
@@ -397,8 +407,12 @@ function drawBoard(c: CanvasRenderingContext2D, x: number, feet: number, s: numb
   // tâm vàng phát sáng + ngôi sao
   const cr = R * 0.2;
   c.save();
-  c.shadowColor = "#ffd23a";
-  c.shadowBlur = R * 0.5 * pulse;
+  c.globalAlpha = 0.35 * pulse;
+  c.fillStyle = "#ffd23a";
+  c.beginPath();
+  c.arc(0, 0, cr * 1.75, 0, Math.PI * 2);
+  c.fill();
+  c.globalAlpha = 1;
   c.beginPath();
   c.arc(0, 0, cr, 0, Math.PI * 2);
   const cg = c.createRadialGradient(-cr * 0.3, -cr * 0.3, 1, 0, 0, cr);
