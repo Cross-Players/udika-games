@@ -25,8 +25,8 @@ export interface Profile {
 
 export const PROFILES: Record<ProfileName, Profile> = {
   SAFE: { name: "SAFE", cam: { w: 640, h: 480, fps: 30 }, dprMax: 1, delegate: "auto", gfx: "low", maxPixels: 1_200_000 },
-  BALANCED: { name: "BALANCED", cam: { w: 960, h: 540, fps: 30 }, dprMax: 1.5, delegate: "auto", gfx: "medium", maxPixels: 2_400_000 },
-  HIGH: { name: "HIGH", cam: { w: 1280, h: 720, fps: 60 }, dprMax: 2, delegate: "auto", gfx: "high", maxPixels: 3_500_000 },
+  BALANCED: { name: "BALANCED", cam: { w: 640, h: 480, fps: 30 }, dprMax: 1.5, delegate: "auto", gfx: "medium", maxPixels: 2_400_000 },
+  HIGH: { name: "HIGH", cam: { w: 640, h: 480, fps: 30 }, dprMax: 2, delegate: "auto", gfx: "high", maxPixels: 3_500_000 },
 };
 
 const ORDER: ProfileName[] = ["SAFE", "BALANCED", "HIGH"];

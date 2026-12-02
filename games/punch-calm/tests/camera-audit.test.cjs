@@ -180,3 +180,13 @@ test("mất dấu quá 3 giây → không tự nhận lại ai nữa, cần nhâ
   f = lock.update([body(0.5, 0.35)], 3833);
   assert.ok(f.body);
 });
+
+test("shiftTime bù thời gian AI/camera tạm dừng để không làm hết hạn khoá người chơi", () => {
+  const lock = new P.PlayerLock();
+  lock.lock([body(0.5, 0.35)], 0);
+  lock.update([], 500);
+  lock.shiftTime(5000);
+  const f = lock.update([body(0.5, 0.35)], 5600);
+  assert.notEqual(f.issue, "expired");
+  assert.ok(f.body);
+});

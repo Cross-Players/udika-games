@@ -163,6 +163,13 @@ export class PlayerLock {
     this.last = null;
   }
 
+  /** Dịch mốc thời gian khi camera/AI tạm dừng để thời gian chờ không làm hết hạn khoá người chơi */
+  shiftTime(deltaMs: number): void {
+    if (!(deltaMs > 0) || !this.last) return;
+    this.last.t += deltaMs;
+    this.lastSeenT += deltaMs;
+  }
+
   update(bodies: Body[], t: number): PlayerFrame {
     if (this.state === "idle" || !this.last) return { body: null, issue: "missing", fists: [] };
     if (this.state === "expired" || (this.state === "lost" && t - this.lastSeenT > LOCK.expireMs)) {

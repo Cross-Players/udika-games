@@ -13,6 +13,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1e1b4b; color: #f8fafc; }
 canvas#stage { display: block; touch-action: none; cursor: crosshair; }
+.cam-hidden { position: fixed; top: 0; left: 0; width: 2px; height: 2px; opacity: 0.001; pointer-events: none; z-index: -1; }
 
 .hud {
   position: fixed; top: 12px; left: 12px; display: flex; gap: 16px;

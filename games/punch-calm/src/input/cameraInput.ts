@@ -12,7 +12,7 @@ import { PlayerLock, type Body, type StartCheck } from "./playerLock";
 import { QualityGate, frameStats, judgeQuality, toGray, type FrameStats, type QualityVerdict } from "./quality";
 import { loadStation } from "./station";
 import { currentProfile, diag, perfManager } from "../perf/runtime";
-import { AI_HOLD, CAMERA_FAULT, classify, RecoveryPlanner, type CameraState } from "./cameraHealth";
+import { AI_HOLD, CAMERA_FAULT, classify, HEALTH, RecoveryPlanner, type CameraState } from "./cameraHealth";
 
 /**
  * Lý do KHÔNG được tính điểm lúc này (cổng tính điểm). Game tạm dừng đồng hồ + khoá điểm khi khác null.
@@ -128,6 +128,10 @@ export class CameraInput implements InputSource {
   private faultClearSince = -1;
   private slowSince = -1;
   private lastChainRestart = 0;
+  private slowFrames = 0;
+  private useRaf = false;
+  private rvfcWaitSince = 0;
+  private lastProcessAt = 0;
   /** phiên stream: kết quả mở camera / sự kiện track của phiên cũ bị bỏ qua */
   private streamToken = 0;
   /** chi tiết trạng thái (Diagnostics / màn hình nhân viên) */
@@ -214,6 +218,8 @@ export class CameraInput implements InputSource {
     this.scoring = false;
     this.chain++;
     this.hands = [];
+    this.lastProcessAt = 0;
+    this.rvfcWaitSince = 0;
     window.clearInterval(this.watchdog);
     this.watchdog = 0;
     this.lock.release(); // hết lượt: xoá dữ liệu theo dõi của người chơi cũ
@@ -231,9 +237,10 @@ export class CameraInput implements InputSource {
       this.tracker ??= await getTracker(this.mode);
       this.onPhase?.("ready");
     }
+    this.warmup();
     this.running = true;
     this.scoring = false;
-    this.lastVideoFrameAt = Math.max(this.lastVideoFrameAt, performance.now());
+    this.lastVideoFrameAt = this.lastInferAt = performance.now();
     this.lock.release();
     this.lock.zone = loadStation().zone;
     this.startChain();
@@ -251,7 +258,8 @@ export class CameraInput implements InputSource {
     const t0 = performance.now();
     try {
       this.lastDetectTs = Math.max(performance.now(), this.lastDetectTs + 1);
-      this.tracker.detectFists(this.video, this.lastDetectTs);
+      if (this.tracker.detectBodies) this.tracker.detectBodies(this.video, this.lastDetectTs);
+      else this.tracker.detectFists(this.video, this.lastDetectTs);
     } catch (e) {
       d.event("warmup_failed", { msg: String((e as Error)?.message ?? e).slice(0, 200) });
     }
@@ -300,6 +308,7 @@ export class CameraInput implements InputSource {
     this.detector.reset();
     latency.reset();
     this.scoring = true;
+    this.lastProcessAt = 0;
     this.resetGate();
     this.lock.zone = loadStation().zone;
   }
@@ -574,10 +583,21 @@ export class CameraInput implements InputSource {
       if (state === "TRACKING") this.planner.reset();
     }
 
-    // --- AI không chạy trong khi camera vẫn có hình: chỉ khởi động lại chuỗi xử lý (không đụng camera / mô hình) ---
+    // --- rVFC bị trình duyệt tạm ngưng (vd video bị tối ưu nền) trong khi video vẫn tiến → chuyển sang rAF ---
+    if (!this.useRaf && this.rvfcWaitSince > 0 && now - this.rvfcWaitSince >= 600 && now - this.lastVideoFrameAt < HEALTH.FRESH_MS && !this.switchingCpu && this.tracker) {
+      const waitMs = Math.round(now - this.rvfcWaitSince);
+      this.useRaf = true;
+      this.rvfcWaitSince = 0;
+      diag().event("rvfc_fallback_raf", { waitMs });
+      this.startChain();
+    }
+
+    // --- AI không chạy trong khi camera vẫn có hình: chuyển CPU nếu GPU chậm, hoặc khởi động lại chuỗi xử lý ---
     if (state === "INFERENCE_SLOW") {
       if (this.slowSince < 0) this.slowSince = now;
-      if (now - this.slowSince >= 3000 && now - this.lastChainRestart >= 3000) {
+      if (now - this.slowSince >= 2500 && this.tracker?.delegate === "GPU" && !this.switchingCpu) {
+        this.switchToCpu("inference_slow");
+      } else if (now - this.slowSince >= 3000 && now - this.lastChainRestart >= 3000) {
         this.lastChainRestart = now;
         diag().event("ai_loop_restart", { aiIdleMs: Math.round(now - this.lastInferAt), delegate: this.delegate });
         this.startChain();
@@ -617,6 +637,7 @@ export class CameraInput implements InputSource {
    */
   private tick = (id: number, now?: number, meta?: VideoFrameMeta) => {
     if (!this.running || id !== this.chain) return;
+    this.rvfcWaitSince = 0;
     const v = this.video;
     try {
       const mediaTime = meta?.mediaTime ?? v.currentTime;
@@ -638,7 +659,14 @@ export class CameraInput implements InputSource {
         this.process(capture);
         const inf = performance.now() - t;
         this.lastInferAt = performance.now();
-        if (inf >= SLOW_FRAME_MS) diag().event("inference_slow_frame", { ms: Math.round(inf), delegate: this.delegate, scoring: this.scoring });
+        if (inf >= SLOW_FRAME_MS) {
+          diag().event("inference_slow_frame", { ms: Math.round(inf), delegate: this.delegate, scoring: this.scoring });
+          if (this.tracker?.delegate === "GPU" && !this.switchingCpu && ++this.slowFrames >= 4) {
+            this.switchToCpu("slow_frames");
+          }
+        } else {
+          this.slowFrames = 0;
+        }
         latency.inference.push(inf);
         if (this.scoring) perfManager.inference(inf);
         latency.frameProcessed(t);
@@ -648,24 +676,33 @@ export class CameraInput implements InputSource {
       this.onDetectError(e);
     }
     // Luôn hẹn khung tiếp theo, kể cả khi vừa lỗi — không thì nhận diện tay chết hẳn.
-    const rvfc = (v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: (n: number, m: VideoFrameMeta) => void) => void })
-      .requestVideoFrameCallback;
-    if (rvfc) rvfc.call(v, (n, m) => this.tick(id, n, m));
-    else requestAnimationFrame(() => this.tick(id));
+    const rvfc = !this.useRaf
+      ? (v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: (n: number, m: VideoFrameMeta) => void) => void }).requestVideoFrameCallback
+      : undefined;
+    if (rvfc) {
+      this.rvfcWaitSince = performance.now();
+      rvfc.call(v, (n, m) => this.tick(id, n, m));
+    } else requestAnimationFrame(() => this.tick(id));
   };
   private lastPresented = 0;
 
   private onDetectError(e: unknown): void {
     this.detectErrors++;
     logError(e, "error", { where: "CameraInput.detect", delegate: this.delegate, count: this.detectErrors });
-    if (this.detectErrors < MAX_DETECT_ERRORS || this.switchingCpu || this.tracker?.delegate === "CPU") return;
-    // GPU hỏng giữa chừng (hay gặp: mất WebGL context trên điện thoại) → tạo lại bằng CPU
+    if (this.detectErrors < MAX_DETECT_ERRORS) return;
+    this.switchToCpu("detect_errors");
+  }
+
+  private switchToCpu(reason: string): void {
+    if (this.switchingCpu || this.tracker?.delegate === "CPU") return;
+    // GPU lỗi hoặc quá chậm → tạo lại bằng CPU (WASM SIMD)
     this.switchingCpu = true;
-    breadcrumb("switching hand tracker to CPU");
+    this.slowFrames = 0;
+    breadcrumb(`switching hand tracker to CPU (${reason})`);
     void (async () => {
       try {
         const { createTracker } = await import("./handTracker");
-        diag().event("ai_switch_cpu", { reason: "lỗi nhận diện liên tiếp (GPU)", errors: this.detectErrors });
+        diag().event("ai_switch_cpu", { reason, errors: this.detectErrors });
         // giải phóng mô hình GPU TRƯỚC khi tạo mô hình CPU — không giữ hai backend cùng lúc
         this.tracker?.close();
         this.tracker = null;
@@ -675,8 +712,9 @@ export class CameraInput implements InputSource {
         this.tracker = next;
         sharedTrackers.set(this.mode, Promise.resolve(next));
         this.detectErrors = 0;
+        this.lastInferAt = performance.now();
       } catch (err) {
-        logError(err, "error", { where: "CameraInput.switchCpu" });
+        logError(err, "error", { where: "CameraInput.switchCpu", reason });
       } finally {
         this.switchingCpu = false;
       }
@@ -698,6 +736,12 @@ export class CameraInput implements InputSource {
     if (tr.detectBodies) {
       const bodies = tr.detectBodies(this.video, ts);
       this.bodies = bodies;
+      if (this.scoring) {
+        if (this.lastProcessAt > 0 && frameTime - this.lastProcessAt > 1000) {
+          this.lock.shiftTime(frameTime - this.lastProcessAt);
+        }
+        this.lastProcessAt = frameTime;
+      }
       if (this.scoring && this.lock.state === "idle") {
         // chưa khoá (vào ván không qua bước CHƠI NGAY): tự khoá khi trong vùng có đúng một người
         const r = this.lock.lock(bodies, frameTime);
@@ -705,7 +749,13 @@ export class CameraInput implements InputSource {
       }
       if (this.scoring && this.lock.state !== "idle") {
         // CHỈ tay của người chơi đã khoá; khung mơ hồ / mất người → không có tay → không có cú đấm
-        const f = this.lock.update(bodies, frameTime);
+        let f = this.lock.update(bodies, frameTime);
+        if (f.issue === "expired") {
+          const st = loadStation();
+          if (!st.stationMode && !st.official && this.lock.relock(bodies, frameTime).ok) {
+            f = this.lock.update(bodies, frameTime);
+          }
+        }
         fists = f.fists;
         const ex = f.body?.extra;
         if (ex && ex.nose.v > 0.5) {
