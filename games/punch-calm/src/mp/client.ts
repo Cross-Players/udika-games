@@ -5,8 +5,6 @@
  * - Đồng bộ đồng hồ với máy chủ (ping/pong, lấy mẫu có độ trễ thấp nhất) → mọi máy bắt đầu / kết thúc cùng lúc.
  * - Không bao giờ chặn vòng chơi hay camera: mọi gửi/nhận đều bất đồng bộ, mất mạng thì vẫn chơi tiếp và gửi lại sau.
  */
-import { BASE_URL } from "../baseUrl";
-
 export type ArenaState = "CREATED" | "WAITING" | "READY" | "COUNTDOWN" | "PLAYING" | "FINISHED" | "RESULT";
 export type Format = "duel" | "ffa" | "team";
 export interface ArenaSettings {
@@ -53,6 +51,9 @@ export interface Standing {
   status: string;
   connected?: boolean;
   flags?: string[];
+  /** số lần mất kết nối trong trận và tổng thời gian mất (ms) */
+  drops?: number;
+  lostMs?: number;
   hits?: number;
   combo?: number;
   members?: number;
@@ -117,7 +118,7 @@ export function defaultArenaUrl(): string {
   } catch {
     /* bỏ qua */
   }
-  return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${BASE_URL}arena/ws`;
+  return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/arena/ws`;
 }
 
 export interface Session {

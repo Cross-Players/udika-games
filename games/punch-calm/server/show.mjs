@@ -506,6 +506,9 @@ export class ShowControl {
           errors: num(info.errors, 0, 1e6, 0),
           stage: str(info.stage, 20),
           screenChanged: !!info.screenChanged,
+          view: ["full", "engine", "mirror"].includes(info.view) ? info.view : "full",
+          mirror: ["", "wait", "ok", "error"].includes(info.mirror) ? info.mirror : "",
+          mirrorFps: num(info.mirrorFps, 0, 1000, 0),
           at: now,
         };
         if (typeof a.thumb === "string" && a.thumb.length <= SHOW_LIMITS.maxThumb && /^data:image\/(jpeg|webp);base64,/.test(a.thumb)) this.live.thumbs[connId] = a.thumb;

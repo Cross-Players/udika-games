@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 0.9.0-rc.8 — P0 CAMERA RECOVERY CRASH FIX + IN-APP BROWSER ENGINE (2026-12-01)
+Báo cáo: `docs/BAO_CAO_P0_CAMERA_RECOVERY_v0.9.0-rc.8.md`. Rollback: tag `v0.9.0-rc.7`. Không đổi luật/điểm/độ khó/mô hình/ngưỡng nhận diện.
+- P0: watchdog cũ coi "AI không xử lý khung nào 3 s" là "camera mất hình" (ảnh iPhone thật: preview vẫn có hình khi thông báo hiện) rồi mở lại getUserMedia liên tục, có thể chồng lên tải/chuyển mô hình AI. Thay bằng máy trạng thái camera (11 trạng thái; tín hiệu camera: track ended/mute/khung video theo rVFC + currentTime; tín hiệu AI riêng) và bộ khôi phục: một khoá, token phiên stream, giải phóng trước khi mở, play → mở lại tối đa 3 lần (1,5/4/8 s), không mở lại khi mô hình đang tải, RECOVERY_FAILED → nút "KẾT NỐI LẠI CAMERA" trong game; AI chậm có thông báo riêng, không đụng camera; không cộng điểm khi chưa ổn; không reload.
+- Trình duyệt nhúng (Zalo/Facebook/Messenger): phát hiện năng lực, hồ sơ SAFE/BALANCED/HIGH (WebView iOS khởi đầu SAFE + AI CPU — cùng mô hình), hạ có hysteresis, dấu giai đoạn chống vòng lặp sập + checkpoint điểm, trang `diag.html` (bài A–I, xuất log cục bộ, không hình ảnh).
+- Bản web chạy được dưới `/punch-calm/` (đường dẫn tương đối, SW/manifest theo thư mục con, `check-base`), tự host WASM + 2 mô hình, Build ID trong HTML + `BUILD_INFO.json`; `npm run build:web` → `release/PunchCalm-Web-<ver>-punch-calm.zip`.
+- Kiểm thử mới RC8-01…09. Thiết bị thật Zalo/Facebook: NOT TESTED/BLOCKED (hướng dẫn kiểm thử + xuất log trong báo cáo).
+
+## 0.9.0-rc.7 — FINAL OFFLINE COMMERCIAL RELEASE GATE (2026-12-01)
+Báo cáo: `docs/BAO_CAO_NGHIEM_THU_v0.9.0-rc.7.md` · Lỗi còn tồn tại: `docs/LOI_CON_TON_TAI_v0.9.0-rc.7.md`. Không thêm tính năng game; không đổi luật/điểm/nhận diện.
+- BỘ CHẠY OFFLINE THẬT: `TAO_BO_CHAY_OFFLINE.bat` chạy thành công trên Windows 10 thật (không cài Node/Python): 2 ZIP production Người lớn/Trẻ em (node.exe, WASM, 2 mô hình AI, phông, âm thanh), `npm test` 214/214 trên Windows. Cố định SHA-256 Node v22.20.0 + 2 mô hình (runtime/runtime.lock.json, scripts/assets.lock.json).
+- Công cụ đóng gói: mã thoát theo bước (10/20/30/40/50/60), dọn ZIP cũ sang release\_cu, kiểm PHIEN_BAN.txt đúng phiên bản + phong cách, kiểm kích thước mô hình/node.exe, BAO_CAO_DONG_GOI.txt; chặn đóng gói nhầm bản build của phong cách khác; `npm test` không còn dựa vào wildcard của shell (scripts/run-tests.mjs).
+- BẢO MẬT / OFFLINE: phát hiện trên máy thật MediaPipe tự gửi telemetry tới odml.pa.googleapis.com → bộ chặn mạng (src/net/netGuard.ts): luôn chặn telemetry; bản offline chỉ cho phép mạng nội bộ. audit-offline báo lỗi nếu thư viện có telemetry mà bản build thiếu bộ chặn.
+- P0.2 CHẾ ĐỘ ENGINE RIÊNG (tuỳ chọn, thử nghiệm): cửa sổ ENGINE (Edge, không giảm tốc khi bị che) chạy game + camera; LED `display.html?view=mirror` chỉ trình chiếu (chụp cửa sổ ENGINE trên cùng máy, tự chọn nguồn). Đóng/tải lại/mở lại LED không chạm ván. Đo thật: engine 60 fps kể cả bị che hoàn toàn; LED +71–73 ms trung vị, 45–55 fps → mặc định giữ chế độ thường (cơ chế giữ ván rc.6).
+- Kết quả/CSV: số lần + tổng thời gian mất kết nối của từng người chơi (cột "Kết nối" trong CSV, cờ tiếng Việt; bảng kết quả & trọng tài hiện "mất kết nối ×N (~s)").
+- Kiểm thử mới: RC7-01/02 (bộ chặn mạng), MP-21 (mất kết nối trong kết quả/CSV), qa/engine_mode.py (7 kịch bản), qa/soak100.py chế độ `real` (đủ thời lượng, không tua).
+
 ## 0.9.0-rc.6 — OFFLINE & SHOW CONTROL STABILITY FIX (2026-12-01)
 Chi tiết, bằng chứng, trạng thái PASS/FAIL/PARTIAL/BLOCKED/NOT TESTED: `docs/BAO_CAO_NGHIEM_THU_v0.9.0-rc.6.md`. Lỗi còn tồn tại: `docs/LOI_CON_TON_TAI_v0.9.0-rc.6.md`. Rollback: tag `v0.9.0-rc.5`. Không thêm trò, không đổi luật/điểm/độ khó/nhận diện.
 - OFFLINE: `TAO_BO_CHAY_OFFLINE.bat` — bấm một lần trên máy Windows có Internet (không cần cài Node): Node portable cố định + kiểm SHA-256 → `npm ci` theo lockfile → `npm test` → đóng gói bản Người lớn & Trẻ em (node.exe, WASM, 2 mô hình AI, phông, âm thanh, máy chủ) → kiểm nội dung ZIP + SHA256SUMS. Gói kèm hướng dẫn khởi động, camera, LED, LAN offline, kịch bản nghiệm thu thiết bị thật.

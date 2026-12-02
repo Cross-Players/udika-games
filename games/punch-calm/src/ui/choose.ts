@@ -1,6 +1,5 @@
 import { drawCardArt } from "./cardArt";
 import { KIDS } from "./style";
-import { assetUrl } from "../baseUrl";
 import { lang, t, type I18nKey } from "../i18n";
 import { MODE_INFO, enabledModes, localizeChallenge, type EventModeSlot, type GameModeKey } from "../challenge/schema";
 
@@ -43,7 +42,7 @@ export function cardsFor(slots: EventModeSlot[], clownName: string, clownDuratio
 let clownImg: HTMLImageElement | null = null;
 if (typeof Image !== "undefined") {
   clownImg = new Image();
-  clownImg.src = assetUrl("img/clowns/clown-1.webp");
+  clownImg.src = "img/clowns/clown-1.webp";
 }
 
 export class ChoosePanel {

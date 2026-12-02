@@ -1,0 +1,576 @@
+{
+ "adult": {
+  "chế_độ": "đủ 30 s mỗi lượt, không tua đồng hồ, chạm",
+  "số_lượt_hoàn_thành": 39,
+  "mẫu": [
+   {
+    "lượt": 1,
+    "phút": 0.7,
+    "heap_engine_MB": 4.4,
+    "heap_LED_MB": 4.4,
+    "heap_điều_khiển_MB": 2.0,
+    "fps_engine": 61,
+    "RAM_máy_chủ_MB": 62,
+    "CPU_máy_chủ_s": 0.3,
+    "lỗi_JS": 0
+   },
+   {
+    "lượt": 10,
+    "phút": 8.1,
+    "heap_engine_MB": 6.2,
+    "heap_LED_MB": 6.2,
+    "heap_điều_khiển_MB": 2.2,
+    "fps_engine": 61,
+    "RAM_máy_chủ_MB": 67,
+    "CPU_máy_chủ_s": 1.6,
+    "lỗi_JS": 0
+   },
+   {
+    "lượt": 20,
+    "phút": 16.4,
+    "heap_engine_MB": 6.3,
+    "heap_LED_MB": 6.3,
+    "heap_điều_khiển_MB": 2.2,
+    "fps_engine": 61,
+    "RAM_máy_chủ_MB": 71,
+    "CPU_máy_chủ_s": 2.9,
+    "lỗi_JS": 0
+   },
+   {
+    "lượt": 30,
+    "phút": 24.7,
+    "heap_engine_MB": 6.3,
+    "heap_LED_MB": 6.3,
+    "heap_điều_khiển_MB": 2.2,
+    "fps_engine": 61,
+    "RAM_máy_chủ_MB": 71,
+    "CPU_máy_chủ_s": 4.0,
+    "lỗi_JS": 0
+   }
+  ],
+  "bảng_điểm": [
+   {
+    "name": "Lượt 004",
+    "score": 1200,
+    "game": "smash",
+    "at": 1796112801634
+   },
+   {
+    "name": "Lượt 025",
+    "score": 1190,
+    "game": "smash",
+    "at": 1796113846448
+   },
+   {
+    "name": "Lượt 039",
+    "score": 1155,
+    "game": "smash",
+    "at": 1796114543835
+   },
+   {
+    "name": "Lượt 032",
+    "score": 1085,
+    "game": "smash",
+    "at": 1796114197120
+   },
+   {
+    "name": "Lượt 018",
+    "score": 1075,
+    "game": "smash",
+    "at": 1796113497937
+   },
+   {
+    "name": "Lượt 011",
+    "score": 1025,
+    "game": "smash",
+    "at": 1796113150049
+   },
+   {
+    "name": "Lượt 035",
+    "score": 875,
+    "game": "dodge",
+    "at": 1796114346333
+   },
+   {
+    "name": "Lượt 007",
+    "score": 815,
+    "game": "dodge",
+    "at": 1796112949821
+   },
+   {
+    "name": "Lượt 028",
+    "score": 675,
+    "game": "dodge",
+    "at": 1796113995785
+   },
+   {
+    "name": "Lượt 021",
+    "score": 660,
+    "game": "dodge",
+    "at": 1796113648658
+   },
+   {
+    "name": "Lượt 030",
+    "score": 640,
+    "game": "bag",
+    "at": 1796114094633
+   },
+   {
+    "name": "Lượt 016",
+    "score": 610,
+    "game": "bag",
+    "at": 1796113399033
+   },
+   {
+    "name": "Lượt 014",
+    "score": 595,
+    "game": "dodge",
+    "at": 1796113298189
+   },
+   {
+    "name": "Lượt 009",
+    "score": 550,
+    "game": "bag",
+    "at": 1796113049673
+   },
+   {
+    "name": "Lượt 037",
+    "score": 500,
+    "game": "bag",
+    "at": 1796114445046
+   },
+   {
+    "name": "Lượt 023",
+    "score": 420,
+    "game": "bag",
+    "at": 1796113747634
+   },
+   {
+    "name": "Lượt 002",
+    "score": 360,
+    "game": "bag",
+    "at": 1796112702830
+   },
+   {
+    "name": "Lượt 010",
+    "score": 345,
+    "game": "rush",
+    "at": 1796113098996
+   },
+   {
+    "name": "Lượt 024",
+    "score": 280,
+    "game": "rush",
+    "at": 1796113797038
+   },
+   {
+    "name": "Lượt 031",
+    "score": 270,
+    "game": "rush",
+    "at": 1796114146742
+   },
+   {
+    "name": "Lượt 017",
+    "score": 250,
+    "game": "rush",
+    "at": 1796113448554
+   },
+   {
+    "name": "Lượt 038",
+    "score": 230,
+    "game": "rush",
+    "at": 1796114494389
+   },
+   {
+    "name": "Lượt 003",
+    "score": 150,
+    "game": "rush",
+    "at": 1796112752293
+   },
+   {
+    "name": "Lượt 006",
+    "score": 70,
+    "game": "hunt",
+    "at": 1796112900289
+   },
+   {
+    "name": "Lượt 034",
+    "score": 65,
+    "game": "hunt",
+    "at": 1796114295881
+   },
+   {
+    "name": "Lượt 020",
+    "score": 60,
+    "game": "hunt",
+    "at": 1796113597565
+   },
+   {
+    "name": "Lượt 012",
+    "score": 60,
+    "game": "boss",
+    "at": 1796113199510
+   },
+   {
+    "name": "Lượt 027",
+    "score": 55,
+    "game": "hunt",
+    "at": 1796113946373
+   },
+   {
+    "name": "Lượt 005",
+    "score": 50,
+    "game": "boss",
+    "at": 1796112850933
+   },
+   {
+    "name": "Lượt 013",
+    "score": 45,
+    "game": "hunt",
+    "at": 1796113248875
+   },
+   {
+    "name": "Lượt 033",
+    "score": 40,
+    "game": "boss",
+    "at": 1796114246555
+   },
+   {
+    "name": "Lượt 022",
+    "score": 40,
+    "game": "clown",
+    "at": 1796113698169
+   },
+   {
+    "name": "Lượt 019",
+    "score": 30,
+    "game": "boss",
+    "at": 1796113547243
+   },
+   {
+    "name": "Lượt 026",
+    "score": 20,
+    "game": "boss",
+    "at": 1796113897028
+   },
+   {
+    "name": "Lượt 015",
+    "score": 10,
+    "game": "clown",
+    "at": 1796113348577
+   },
+   {
+    "name": "Lượt 001",
+    "score": 10,
+    "game": "clown",
+    "at": 1796112651609
+   },
+   {
+    "name": "Lượt 036",
+    "score": 0,
+    "game": "clown",
+    "at": 1796114395681
+   },
+   {
+    "name": "Lượt 029",
+    "score": 0,
+    "game": "clown",
+    "at": 1796114045189
+   },
+   {
+    "name": "Lượt 008",
+    "score": 0,
+    "game": "clown",
+    "at": 1796112999295
+   }
+  ],
+  "ghi_chú": "môi trường kiểm thử dừng tiến trình sau ~32 phút (không phải lỗi ứng dụng)"
+ },
+ "kids": {
+  "chế_độ": "đủ 30 s mỗi lượt, không tua đồng hồ, chạm",
+  "số_lượt_hoàn_thành": 39,
+  "mẫu": [
+   {
+    "lượt": 1,
+    "phút": 0.7,
+    "heap_engine_MB": 4.5,
+    "heap_LED_MB": 4.6,
+    "heap_điều_khiển_MB": 2.0,
+    "fps_engine": 61,
+    "RAM_máy_chủ_MB": 62,
+    "CPU_máy_chủ_s": 0.3,
+    "lỗi_JS": 0
+   },
+   {
+    "lượt": 10,
+    "phút": 8.2,
+    "heap_engine_MB": 5.9,
+    "heap_LED_MB": 5.9,
+    "heap_điều_khiển_MB": 2.2,
+    "fps_engine": 61,
+    "RAM_máy_chủ_MB": 66,
+    "CPU_máy_chủ_s": 1.6,
+    "lỗi_JS": 0
+   },
+   {
+    "lượt": 20,
+    "phút": 16.4,
+    "heap_engine_MB": 6.1,
+    "heap_LED_MB": 6.1,
+    "heap_điều_khiển_MB": 2.2,
+    "fps_engine": 61,
+    "RAM_máy_chủ_MB": 70,
+    "CPU_máy_chủ_s": 2.8,
+    "lỗi_JS": 0
+   },
+   {
+    "lượt": 30,
+    "phút": 24.7,
+    "heap_engine_MB": 6.2,
+    "heap_LED_MB": 6.2,
+    "heap_điều_khiển_MB": 2.2,
+    "fps_engine": 61,
+    "RAM_máy_chủ_MB": 70,
+    "CPU_máy_chủ_s": 4.0,
+    "lỗi_JS": 0
+   }
+  ],
+  "bảng_điểm": [
+   {
+    "name": "Lượt 039",
+    "score": 1765,
+    "game": "smash",
+    "at": 1796114543117
+   },
+   {
+    "name": "Lượt 018",
+    "score": 1220,
+    "game": "smash",
+    "at": 1796113498546
+   },
+   {
+    "name": "Lượt 011",
+    "score": 1210,
+    "game": "smash",
+    "at": 1796113152110
+   },
+   {
+    "name": "Lượt 032",
+    "score": 1110,
+    "game": "smash",
+    "at": 1796114196280
+   },
+   {
+    "name": "Lượt 025",
+    "score": 970,
+    "game": "smash",
+    "at": 1796113848777
+   },
+   {
+    "name": "Lượt 004",
+    "score": 960,
+    "game": "smash",
+    "at": 1796112802861
+   },
+   {
+    "name": "Lượt 014",
+    "score": 845,
+    "game": "dodge",
+    "at": 1796113300237
+   },
+   {
+    "name": "Lượt 035",
+    "score": 810,
+    "game": "dodge",
+    "at": 1796114344537
+   },
+   {
+    "name": "Lượt 007",
+    "score": 780,
+    "game": "dodge",
+    "at": 1796112951906
+   },
+   {
+    "name": "Lượt 021",
+    "score": 770,
+    "game": "dodge",
+    "at": 1796113648154
+   },
+   {
+    "name": "Lượt 037",
+    "score": 695,
+    "game": "bag",
+    "at": 1796114443399
+   },
+   {
+    "name": "Lượt 009",
+    "score": 590,
+    "game": "bag",
+    "at": 1796113050516
+   },
+   {
+    "name": "Lượt 028",
+    "score": 545,
+    "game": "dodge",
+    "at": 1796113997117
+   },
+   {
+    "name": "Lượt 023",
+    "score": 520,
+    "game": "bag",
+    "at": 1796113747169
+   },
+   {
+    "name": "Lượt 002",
+    "score": 520,
+    "game": "bag",
+    "at": 1796112703279
+   },
+   {
+    "name": "Lượt 016",
+    "score": 500,
+    "game": "bag",
+    "at": 1796113398789
+   },
+   {
+    "name": "Lượt 024",
+    "score": 460,
+    "game": "rush",
+    "at": 1796113798457
+   },
+   {
+    "name": "Lượt 030",
+    "score": 420,
+    "game": "bag",
+    "at": 1796114095705
+   },
+   {
+    "name": "Lượt 010",
+    "score": 280,
+    "game": "rush",
+    "at": 1796113099973
+   },
+   {
+    "name": "Lượt 017",
+    "score": 275,
+    "game": "rush",
+    "at": 1796113449112
+   },
+   {
+    "name": "Lượt 003",
+    "score": 270,
+    "game": "rush",
+    "at": 1796112753576
+   },
+   {
+    "name": "Lượt 038",
+    "score": 260,
+    "game": "rush",
+    "at": 1796114492888
+   },
+   {
+    "name": "Lượt 031",
+    "score": 225,
+    "game": "rush",
+    "at": 1796114146889
+   },
+   {
+    "name": "Lượt 034",
+    "score": 120,
+    "game": "hunt",
+    "at": 1796114294994
+   },
+   {
+    "name": "Lượt 027",
+    "score": 80,
+    "game": "hunt",
+    "at": 1796113947520
+   },
+   {
+    "name": "Lượt 005",
+    "score": 80,
+    "game": "boss",
+    "at": 1796112852188
+   },
+   {
+    "name": "Lượt 013",
+    "score": 65,
+    "game": "hunt",
+    "at": 1796113250909
+   },
+   {
+    "name": "Lượt 020",
+    "score": 45,
+    "game": "hunt",
+    "at": 1796113597125
+   },
+   {
+    "name": "Lượt 033",
+    "score": 40,
+    "game": "boss",
+    "at": 1796114245597
+   },
+   {
+    "name": "Lượt 019",
+    "score": 40,
+    "game": "boss",
+    "at": 1796113547875
+   },
+   {
+    "name": "Lượt 006",
+    "score": 40,
+    "game": "hunt",
+    "at": 1796112901575
+   },
+   {
+    "name": "Lượt 026",
+    "score": 30,
+    "game": "boss",
+    "at": 1796113898097
+   },
+   {
+    "name": "Lượt 029",
+    "score": 25,
+    "game": "clown",
+    "at": 1796114046464
+   },
+   {
+    "name": "Lượt 036",
+    "score": 20,
+    "game": "clown",
+    "at": 1796114393944
+   },
+   {
+    "name": "Lượt 012",
+    "score": 20,
+    "game": "boss",
+    "at": 1796113201594
+   },
+   {
+    "name": "Lượt 001",
+    "score": 20,
+    "game": "clown",
+    "at": 1796112652064
+   },
+   {
+    "name": "Lượt 022",
+    "score": 10,
+    "game": "clown",
+    "at": 1796113697573
+   },
+   {
+    "name": "Lượt 015",
+    "score": 10,
+    "game": "clown",
+    "at": 1796113349523
+   },
+   {
+    "name": "Lượt 008",
+    "score": 0,
+    "game": "clown",
+    "at": 1796113001192
+   }
+  ],
+  "ghi_chú": "môi trường kiểm thử dừng tiến trình sau ~32 phút (không phải lỗi ứng dụng)"
+ }
+}

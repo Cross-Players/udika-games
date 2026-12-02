@@ -1,4 +1,4 @@
-# PUNCH CALM 0.9.0-rc.6 – THI ĐẤU LAN OFFLINE (1 vs 1 · 4 người tự do · 2 vs 2)
+# PUNCH CALM 0.9.0-rc.7 – THI ĐẤU LAN OFFLINE (1 vs 1 · 4 người tự do · 2 vs 2)
 
 > Không cần Internet. Tất cả máy nằm trong **cùng một mạng LAN hoặc Wi-Fi nội bộ** (router riêng của sự kiện, không cần đường truyền ra ngoài).
 > Đã kiểm thử tự động đầu cuối qua Show Control (xem báo cáo rc.6). **Chưa thử với router và điện thoại thật cho bản rc.6.**

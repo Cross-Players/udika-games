@@ -25,7 +25,7 @@ import { loadOrCreateCA, issueServerCert, mobileconfig } from "./certs.mjs";
 import { qrSvgServer } from "./qr-node.mjs";
 import { ShowControl } from "./show.mjs";
 
-const VERSION = "0.9.0-rc.6";
+const VERSION = "0.9.0-rc.7";
 const argv = process.argv.slice(2);
 const opt = (k, d) => {
   const i = argv.indexOf(`--${k}`);

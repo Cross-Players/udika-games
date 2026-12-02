@@ -59,6 +59,11 @@ else {
     problems.push("Còn tài nguyên tải từ Internet:\n" + String(e.stdout) + String(e.stderr));
   }
 }
+// chống đóng gói nhầm bản build của phong cách khác / build cũ (dist còn sót từ lần trước)
+if (existsSync(join(dist, "index.html"))) {
+  const st = /data-ui-style="([a-z]+)"/.exec(readFileSync(join(dist, "index.html"), "utf8"))?.[1];
+  if (st && st !== STYLE) problems.push(`Bản build trong ${dist} là phong cách "${st}", không phải "${STYLE}" — chạy lại build đúng phong cách`);
+}
 for (const f of SERVER) if (!existsSync(join(root, "server", f))) problems.push(`THIẾU server/${f}`);
 const winNode = join(root, "runtime", "win-x64", "node.exe");
 if (!flags.has("--no-runtime") && !existsSync(winNode)) problems.push('THIẾU runtime/win-x64/node.exe — chạy "npm run fetch:runtime" trên máy có Internet (một lần)');
@@ -93,6 +98,7 @@ if (!flags.has("--no-zip")) {
     return { name: `${top}/${rel}`, data: readFileSync(f), mode: rel.endsWith(".command") || rel.endsWith("/node") ? 0o755 : 0o644 };
   });
   const zipPath = `${out}.zip`;
+  rmSync(zipPath, { force: true });
   writeFileSync(zipPath, zipFiles(all));
   console.log(`✓ ${relative(root, zipPath)} (${(statSync(zipPath).size / 2 ** 20).toFixed(1)} MB) — giải nén ra ổ đĩa rồi chạy "START PUNCH CALM.bat"`);
 }

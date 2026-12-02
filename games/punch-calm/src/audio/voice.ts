@@ -5,7 +5,6 @@
 // Người chơi tự ghi tiếng trong ⚙️ thì tiếng đó được ưu tiên.
 import { ac, sound } from "./sfx";
 import { customVoices } from "./customVoices";
-import { assetUrl } from "../baseUrl";
 
 /** Các tiếng kêu — mỗi cú trúng chọn ngẫu nhiên một tiếng */
 export const GRUNT_WORDS = ["Á!", "Hự!", "Ựa!"];
@@ -34,7 +33,7 @@ function loadClips(): void {
   clips.forEach((row, e) =>
     CLIP_KEYS.forEach(async (k, w) => {
       try {
-        const res = await fetch(assetUrl(`audio/grunts/${e}_${k}.m4a`));
+        const res = await fetch(`audio/grunts/${e}_${k}.m4a`);
         if (res.ok) row[w] = await a.decodeAudioData(await res.arrayBuffer());
       } catch {
         /* để null — dùng giọng máy thay thế */

@@ -1,3 +1,4 @@
+import "../net/installGuard";
 /**
  * MÀN LED (Display) — CHỈ ĐỌC. Không menu, không con trỏ, không thông báo quản trị, không dữ liệu riêng tư, không stack trace.
  * Chỉ hiển thị PROGRAM do máy chủ công bố (không bao giờ nhận PREVIEW). Đóng / tải lại bàn điều khiển không ảnh hưởng LED.
@@ -6,7 +7,6 @@
  */
 import { ShowClient, type Live, type ShowState } from "./client";
 import { renderScene } from "./scenes";
-import { BASE_URL, assetUrl } from "../baseUrl";
 
 type StageApi = {
   load(o: Record<string, unknown>): Promise<void>;
@@ -41,7 +41,19 @@ const black = $<HTMLDivElement>("black");
 const tag = $<HTMLDivElement>("tag");
 const bgm = $<HTMLAudioElement>("bgm");
 
-const client = new ShowClient("display", "", "LED");
+/**
+ * CHẾ ĐỘ CỬA SỔ (rc.7, P0.2):
+ *  - "full"   (mặc định, như rc.6): LED vừa trình chiếu vừa chạy game SOLO + camera trong khung nhúng.
+ *  - "engine": cửa sổ ENGINE riêng (máy điều khiển, Edge chạy với cờ không giảm tốc khi bị che) — chạy game + camera,
+ *              KHÔNG vẽ cảnh, không giữ hình/blackout, không nhạc cảnh. Đóng/tải lại/mở lại LED KHÔNG chạm tới engine.
+ *  - "mirror": cửa sổ LED chỉ TRÌNH CHIẾU: vẽ cảnh như thường, vùng game là hình CHỤP cửa sổ engine (getDisplayMedia,
+ *              không truyền qua mạng, không mở camera, không chạy AI). Không nhận lệnh ván SOLO.
+ */
+type View = "full" | "engine" | "mirror";
+const VIEW: View = ((v) => (v === "engine" || v === "mirror" ? v : "full"))(new URLSearchParams(location.search).get("view"));
+if (VIEW === "engine") document.title = "PUNCH CALM ENGINE";
+document.documentElement.dataset.view = VIEW;
+const client = new ShowClient("display", "", VIEW === "engine" ? "ENGINE" : "LED");
 let st: ShowState | null = null;
 let shown: { rev: number; scene: string; sig: string } | null = null;
 let updater: ((l: Live) => void) | null = null;
@@ -52,13 +64,13 @@ let joinBase: string | null = null;
 let audioCtx: AudioContext | null = null;
 let offlineSince = 0;
 
-fetch(assetUrl("arena/netinfo"), { cache: "no-store" })
+fetch("/arena/netinfo", { cache: "no-store" })
   .then((r) => (r.ok ? r.json() : null))
   .then((j) => {
-    joinBase = (j?.lanHttps?.[0] as string) || `${location.origin}${BASE_URL}`;
+    joinBase = (j?.lanHttps?.[0] as string) || `${location.origin}/`;
     if (st && !frozen) render(true);
   })
-  .catch(() => (joinBase = `${location.origin}${BASE_URL}`));
+  .catch(() => (joinBase = `${location.origin}/`));
 
 // ------------------------------------------------------------------ bố cục: tỉ lệ khung, vùng an toàn
 function aspectOf(): number | null {
@@ -110,6 +122,15 @@ function render(force = false): void {
   const sig = JSON.stringify([pr.rev, pr.scene, st.layout, joinBase]);
   if (!force && shown?.sig === sig) return;
   const stage = isSoloGameplay(st);
+  if (VIEW === "engine") {
+    // engine: chỉ có game — không cảnh, không logo
+    sceneEl.replaceChildren();
+    updater = null;
+    stageWrap.classList.add("on");
+    shown = { rev: pr.rev, scene: pr.scene, sig };
+    applyAudio();
+    return;
+  }
   updater = renderScene(sceneEl, pr, st.live, { preview: false, serverNow: () => client.serverNow(), joinBase, stageHole: stage });
   sceneEl.classList.toggle("hole", stage);
   stageWrap.classList.toggle("on", stage);
@@ -122,6 +143,7 @@ function sceneSound(scene: string): void {
 }
 function applyFlags(): void {
   if (!st) return;
+  if (VIEW === "engine") return void (black.hidden = true); // giữ hình / blackout là việc của LED, engine luôn chạy & hiện game
   black.hidden = !st.flags.blackout;
   if (st.flags.frozen && !frozen) {
     frozen = true;
@@ -129,12 +151,15 @@ function applyFlags(): void {
     // giữ hình: chụp khung game hiện tại (nếu đang hiện game) — game vẫn chạy bên dưới
     freezeCv.hidden = true;
     const api = stageApi();
-    if (isSoloGameplay(st) && api) {
+    const src: CanvasImageSource | null = VIEW === "mirror" ? (mirrorVideo && mirrorVideo.videoWidth ? mirrorVideo : null) : api ? api.canvas() : null;
+    if (isSoloGameplay(st) && src) {
       try {
-        const c = api.canvas();
-        freezeCv.width = c.width;
-        freezeCv.height = c.height;
-        freezeCv.getContext("2d")?.drawImage(c, 0, 0);
+        const c = src as HTMLCanvasElement;
+        const cw = VIEW === "mirror" ? (src as HTMLVideoElement).videoWidth : c.width;
+        const ch = VIEW === "mirror" ? (src as HTMLVideoElement).videoHeight : c.height;
+        freezeCv.width = cw;
+        freezeCv.height = ch;
+        freezeCv.getContext("2d")?.drawImage(src, 0, 0);
         Object.assign(freezeCv.style, { left: stageWrap.style.left, top: stageWrap.style.top, width: stageWrap.style.width, height: stageWrap.style.height });
         freezeCv.hidden = false;
       } catch {
@@ -214,6 +239,16 @@ const SEQ_KEY = "pc.display.stageSeq";
 let stageBusy = Promise.resolve();
 async function runStage(first: boolean): Promise<void> {
   if (!st) return;
+  if (VIEW === "mirror") {
+    // LED trình chiếu: không chạy game; chỉ nhận lệnh tải lại cửa sổ
+    const c = st.stage;
+    if (first) lastSeq = c.seq;
+    else if (c.seq > lastSeq) {
+      lastSeq = c.seq;
+      if (c.op === "reload") location.reload();
+    }
+    return void ensureMirror();
+  }
   const cmd = st.stage;
   if (first) {
     // tải lại cửa sổ LED: KHÔNG chạy lại lệnh cũ; nếu đang ở cảnh gameplay SOLO thì chỉ CHUẨN BỊ lại (không bắt đầu)
@@ -242,7 +277,8 @@ async function runStage(first: boolean): Promise<void> {
   stageBusy = stageBusy.then(() => doStage(cmd.op, cmd.args ?? {})).catch(() => {});
 }
 async function doStage(op: string, args: Record<string, unknown>): Promise<void> {
-  if (op === "reload") return location.reload();
+  // "Tải lại LED" là lệnh cho cửa sổ trình chiếu — cửa sổ ENGINE riêng KHÔNG tải lại (giữ ván + camera)
+  if (op === "reload") return VIEW === "engine" ? void report(true) : location.reload();
   const api = await ensureIframe();
   applyAudio();
   if (op === "load") {
@@ -262,13 +298,17 @@ async function doStage(op: string, args: Record<string, unknown>): Promise<void>
 function audioOn(): boolean {
   return !!st && !st.audio.muted && st.audio.output === "display";
 }
+/** nhạc nền / tiếng cảnh (đếm ngược, vinh danh): chỉ cửa sổ trình chiếu phát — engine chỉ phát tiếng game → không trùng */
+function sceneAudioOn(): boolean {
+  return VIEW !== "engine" && audioOn();
+}
 function applyAudio(): void {
   if (!st) return;
   const on = audioOn();
   const v = st.audio.vol;
   stageApi()?.setAudio(!on);
-  const media = (id: string) => (id && /^[a-f0-9]{16,64}\.[a-z0-9]+$/.test(id) ? assetUrl(`show/media/${id}`) : "");
-  const want = on && !frozen && st.program.p.bgm && !["video", "gameplay"].includes(st.program.scene) ? media(st.program.p.bgm) : "";
+  const media = (id: string) => (id && /^[a-f0-9]{16,64}\.[a-z0-9]+$/.test(id) ? `/show/media/${id}` : "");
+  const want = sceneAudioOn() && !frozen && st.program.p.bgm && !["video", "gameplay"].includes(st.program.scene) ? media(st.program.p.bgm) : "";
   if (want) {
     if (!bgm.src.endsWith(want)) bgm.src = want;
     bgm.volume = v.music;
@@ -286,7 +326,7 @@ function applyAudio(): void {
   if (ac?.setSinkId && ac.sinkId !== sink) void ac.setSinkId(sink).catch(() => {});
 }
 function tone(freq: number, ms: number, gain: number): void {
-  if (!audioCtx || !audioOn() || audioCtx.state !== "running") return;
+  if (!audioCtx || !sceneAudioOn() || audioCtx.state !== "running") return;
   const o = audioCtx.createOscillator();
   const g = audioCtx.createGain();
   o.type = "square";
@@ -393,6 +433,9 @@ function report(force = false): void {
       errors,
       stage: api ? String((solo as { state?: string })?.state ?? "") : "",
       screenChanged: !!scrChangedAt && Date.now() - scrChangedAt < 60_000,
+      view: VIEW,
+      mirror: VIEW === "mirror" ? mirrorState : "",
+      mirrorFps: VIEW === "mirror" ? mirrorFps : 0,
   };
   client.fire("report", {
     info: lastInfo,
@@ -424,4 +467,60 @@ addEventListener("pagehide", () => {
   }
 });
 document.addEventListener("visibilitychange", () => report(true));
+
+// ------------------------------------------------------------------ LED "mirror": chụp cửa sổ ENGINE (cùng máy, không qua mạng)
+let mirrorVideo: HTMLVideoElement | null = null;
+let mirrorState: "" | "wait" | "ok" | "error" = "";
+let mirrorFps = 0;
+let mirrorBusy = false;
+let mirrorRetry = 0;
+async function ensureMirror(): Promise<void> {
+  if (VIEW !== "mirror" || mirrorBusy || mirrorState === "ok") return;
+  mirrorBusy = true;
+  mirrorState = "wait";
+  try {
+    // Edge/Chrome chạy với --auto-select-desktop-capture-source="PUNCH CALM ENGINE" → tự chọn, không hỏi.
+    // Trình duyệt thường: hiện bảng chọn MỘT lần → kỹ thuật viên chọn cửa sổ "PUNCH CALM ENGINE".
+    const md = navigator.mediaDevices as MediaDevices & { getDisplayMedia(o: unknown): Promise<MediaStream> };
+    const s = await md.getDisplayMedia({ video: { frameRate: 60 }, audio: false, preferCurrentTab: false, selfBrowserSurface: "exclude", surfaceSwitching: "exclude" });
+    mirrorVideo ??= Object.assign(document.createElement("video"), { muted: true, playsInline: true, autoplay: true });
+    mirrorVideo.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;background:#07051a";
+    mirrorVideo.srcObject = s;
+    if (!mirrorVideo.isConnected) stageWrap.append(mirrorVideo);
+    void mirrorVideo.play().catch(() => {});
+    mirrorState = "ok";
+    const tr = s.getVideoTracks()[0];
+    tr.addEventListener("ended", () => {
+      // engine đóng / chia sẻ bị dừng: LED giữ khung hình cuối, thử lại định kỳ — engine vẫn giữ ván
+      mirrorState = "error";
+      mirrorRetry = Date.now() + 3000;
+      report(true);
+    });
+    let n = 0;
+    let t0 = performance.now();
+    const cb = () => {
+      n++;
+      const t = performance.now();
+      if (t - t0 >= 1000) {
+        mirrorFps = Math.round((n * 1000) / (t - t0));
+        n = 0;
+        t0 = t;
+      }
+      (mirrorVideo as HTMLVideoElement & { requestVideoFrameCallback?: (f: () => void) => void }).requestVideoFrameCallback?.(cb);
+    };
+    (mirrorVideo as HTMLVideoElement & { requestVideoFrameCallback?: (f: () => void) => void }).requestVideoFrameCallback?.(cb);
+  } catch {
+    mirrorState = "error";
+    mirrorRetry = Date.now() + 5000;
+  } finally {
+    mirrorBusy = false;
+    report(true);
+  }
+}
+if (VIEW === "mirror") {
+  stageWrap.classList.add("mirror");
+  setInterval(() => {
+    if (mirrorState === "error" && Date.now() > mirrorRetry) void ensureMirror();
+  }, 1000);
+}
 layout();

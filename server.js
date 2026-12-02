@@ -124,7 +124,8 @@ const PUNCH_CALM_HTML_ALIASES = {
   '/led': 'led.html',
   '/control': 'control.html',
   '/display': 'display.html',
-  '/referee': 'referee.html'
+  '/referee': 'referee.html',
+  '/diag': 'diag.html'
 };
 
 function readJsonBody(req, maxBytes = 5 * 1024 * 1024) {

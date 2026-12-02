@@ -1,4 +1,7 @@
-# PUNCH CALM 0.9.0-rc.6 – HƯỚNG DẪN KHỞI ĐỘNG (bản sự kiện offline, Windows)
+# PUNCH CALM 0.9.0-rc.7 – HƯỚNG DẪN KHỞI ĐỘNG (bản sự kiện offline, Windows)
+
+> Bản rc.7 đã được tạo bằng công cụ này trên một máy Windows 10 thật (01/12/2026). Kết quả: mã thoát 0, `npm test` 214/214, 2 ZIP mỗi gói 52,4 MB.
+> Mã SHA-256 của Node v22.20.0 và 2 mô hình AI đã cố định trong `runtime/runtime.lock.json` và `scripts/assets.lock.json`. Các lần build sau phải khớp, lệch là dừng.
 
 ## A. Tạo bộ chạy offline — làm MỘT lần, trên máy Windows CÓ Internet
 1. Giải nén ZIP mã nguồn vào thư mục ngắn, không dấu, ví dụ `C:\PunchCalm-src`.
@@ -8,13 +11,26 @@
    2. `npm ci`: cài thư viện đúng phiên bản trong `package-lock.json`.
    3. `npm test`: chạy bộ test tự động. Nếu test lỗi thì dừng, không đóng gói.
    4. Đóng gói bản **Người lớn**, gồm:
-      - tải 2 mô hình AI MediaPipe. Lần tải đầu tiên ghi mã SHA-256 vào `scripts/assets.lock.json`; các lần build sau phải khớp, lệch là dừng. Nên giữ tệp khoá này lại cho những lần build sau;
+      - tải 2 mô hình AI MediaPipe. đối chiếu mã SHA-256 đã cố định trong `scripts/assets.lock.json` (lệch là dừng);
       - chép WASM;
       - tải `node.exe` (đối chiếu SHA-256);
       - kiểm tra không còn tài nguyên nào phải tải từ Internet.
    5. Đóng gói bản **Trẻ em**.
    6. Kiểm tra mỗi ZIP có đủ node.exe, máy chủ, WASM và 2 mô hình AI, rồi ghi `release\SHA256SUMS.txt`.
-3. Kết quả nằm ở `release\PunchCalm-Offline-0.9.0-rc.6-NguoiLon.zip` và `...-TreEm.zip`.
+   Mã thoát của công cụ (cũng ghi vào nhật ký):
+
+   | Mã | Ý nghĩa |
+   |---|---|
+   | 0 | Xong |
+   | 10 | Lỗi tải hoặc kiểm tra Node |
+   | 20 | Lỗi `npm ci` |
+   | 30 | Test hỏng |
+   | 40 | Lỗi đóng gói bản Người lớn |
+   | 50 | Lỗi đóng gói bản Trẻ em |
+   | 60 | Gói thiếu tệp hoặc sai phiên bản |
+
+   ZIP cũ trong `release\` được chuyển sang `release\_cu\<ngày-giờ>\` trước khi đóng gói, để không bao giờ dùng nhầm bản cũ.
+3. Kết quả nằm ở `release\PunchCalm-Offline-0.9.0-rc.7-NguoiLon.zip` và `...-TreEm.zip`.
 
 > Lỗi mạng hoặc tường lửa công ty chặn `nodejs.org`, `registry.npmjs.org` hoặc `storage.googleapis.com`: đổi mạng rồi chạy lại. Tệp đã tải đúng sẽ không phải tải lại.
 

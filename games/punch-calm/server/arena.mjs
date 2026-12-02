@@ -142,8 +142,7 @@ export class Arena {
     const m = room?.members.get(c.memberId);
     if (!m || m.connId !== connId) return;
     m.connId = null;
-    m.connected = false;
-    m.lostAt = this.now();
+    this.markLost(room, m, this.now());
     this.log(room, "disconnect", { member: m.id, name: m.name });
     this.touch(room);
   }
@@ -200,8 +199,7 @@ export class Arena {
     m.lastSeen = now;
     if (!m.connected) {
       // máy bị đứng mạng rồi gửi lại được (không cần kết nối lại)
-      m.connected = true;
-      m.lostAt = 0;
+      this.markBack(m, now);
       this.touch(room);
     }
   }
@@ -227,8 +225,7 @@ export class Arena {
               this.conns.get(m.connId) && (this.conns.get(m.connId).roomCode = null);
             }
             this.bind(connId, room, m);
-            m.connected = true;
-            m.lostAt = 0;
+            this.markBack(m, this.now());
             this.log(room, "reconnect", { member: m.id, name: m.name });
             this.welcome(connId, room, m, msg.token);
             this.touch(room);
@@ -309,7 +306,7 @@ export class Arena {
     this.touch(room);
   }
   blankScore() {
-    return { score: 0, hits: 0, combo: 0, acc: 0, seq: -1, final: false, status: "ok", flags: [], lastScoreAt: 0, samples: [] };
+    return { score: 0, hits: 0, combo: 0, acc: 0, seq: -1, final: false, status: "ok", flags: [], lastScoreAt: 0, samples: [], drops: 0, lostMs: 0, lostInMatch: false };
   }
   uniqueName(room, name) {
     const taken = new Set([...room.members.values()].map((m) => m.name.toLowerCase()));
@@ -676,6 +673,22 @@ export class Arena {
     if (final && room.state === "FINISHED" && this.active(room).every((p) => p.final || p.status !== "ok" || !p.connected)) this.finalize(room);
     return "ok";
   }
+  /** Mất kết nối: ghi lại cho trọng tài / bảng kết quả / CSV nếu đang trong trận (đếm số lần + tổng thời gian mất). */
+  markLost(room, m, now) {
+    m.connected = false;
+    m.lostAt = now;
+    if (m.role === "player" && !m.late && ["COUNTDOWN", "PLAYING", "PAUSED"].includes(room.state) && m.status === "ok") {
+      m.drops = (m.drops ?? 0) + 1;
+      m.lostInMatch = true;
+      this.flag(room, m, "disconnected");
+    }
+  }
+  markBack(m, now) {
+    if (m.lostInMatch && m.lostAt) m.lostMs = (m.lostMs ?? 0) + Math.max(0, now - m.lostAt);
+    m.lostInMatch = false;
+    m.connected = true;
+    m.lostAt = 0;
+  }
   flag(room, m, f) {
     if (m.flags.includes(f)) return;
     m.flags.push(f);
@@ -726,7 +739,7 @@ export class Arena {
       return [...ok, ...arr.filter((x) => x.status !== "ok").map((x) => ({ ...x, rank: null }))];
     };
     const players = rank(
-      ps.map((p) => ({ id: p.id, name: p.name, fighter: p.fighter, team: p.team, score: p.score, hits: p.hits, combo: p.combo, acc: p.acc, camera: p.camera, status: p.status, connected: p.connected, final: p.final, flags: [...p.flags] })),
+      ps.map((p) => ({ id: p.id, name: p.name, fighter: p.fighter, team: p.team, score: p.score, hits: p.hits, combo: p.combo, acc: p.acc, camera: p.camera, status: p.status, connected: p.connected, final: p.final, flags: [...p.flags], drops: p.drops ?? 0, lostMs: (p.lostMs ?? 0) + (p.lostInMatch && p.lostAt ? Math.max(0, this.now() - p.lostAt) : 0) })),
       "score",
     );
     let teams = [];
@@ -810,8 +823,7 @@ export class Arena {
       this.tick(room, now);
       for (const m of room.members.values()) {
         if (m.connected && now - m.lastSeen > LIMITS.heartbeatMs) {
-          m.connected = false;
-          m.lostAt = now;
+          this.markLost(room, m, now);
           this.log(room, "timeout", { member: m.id, name: m.name });
           this.touch(room);
         }

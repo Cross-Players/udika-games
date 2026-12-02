@@ -9,7 +9,6 @@ import { renderRich, t } from "../i18n";
  */
 import { createBackup, downloadBlob, restoreBackup } from "./backup";
 import { listEvents } from "../theme/events";
-import { BASE_URL, assetUrl } from "../baseUrl";
 
 type Platform = "ios" | "android" | "desktop";
 
@@ -186,7 +185,7 @@ export class Pwa {
     if (!this.supported) return null;
     if (this.reg) return this.reg;
     try {
-      this.reg = await navigator.serviceWorker.register(assetUrl("sw.js"), { scope: BASE_URL });
+      this.reg = await navigator.serviceWorker.register("sw.js", { scope: "./" });
     } catch (e) {
       this.status(`Không bật được chế độ offline: ${(e as Error).message}`);
       return null;

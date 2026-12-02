@@ -8,16 +8,8 @@
 export type QualityPref = "auto" | "low" | "medium" | "high";
 export type Quality = "low" | "medium" | "high";
 
-export const IS_IOS: boolean =
-  typeof navigator !== "undefined" &&
-  (/iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (/Macintosh/i.test(navigator.userAgent) && (navigator.maxTouchPoints ?? 0) > 1));
-
-/** Trần devicePixelRatio: trên iPhone/iPad giới hạn 1.35 để giảm ~50% bộ nhớ Canvas (tránh Jetsam kill tab) */
-export const MAX_DPR: number = IS_IOS ? 1.35 : 2;
-
 const KEY = "punchcalm.gfx";
-let locked: Quality = IS_IOS ? "low" : "medium";
+let locked: Quality = "medium";
 
 export function qualityPref(): QualityPref {
   try {
@@ -46,17 +38,25 @@ export function setQualityPref(p: QualityPref): void {
 
 /** Đoán mức phù hợp cho máy hiện tại (chỉ dùng khi chọn Auto) */
 export function autoQuality(): Quality {
+  // rc.8: hồ sơ hiệu năng (SAFE/BALANCED/HIGH — theo môi trường, sự cố phiên trước, hiệu năng đo được) quyết định trần
+  const prof = profileGfx?.();
   try {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return "low";
   } catch {
     /* bỏ qua */
   }
-  if (IS_IOS) return "low";
   const cores = (typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 4;
   const mem = (typeof navigator !== "undefined" && (navigator as Navigator & { deviceMemory?: number }).deviceMemory) || 4;
-  if (cores <= 2 || mem <= 2) return "low";
-  if (cores >= 8 && mem >= 8) return "high";
-  return "medium";
+  const byMachine: Quality = cores <= 2 || mem <= 2 ? "low" : cores >= 8 && mem >= 8 ? "high" : "medium";
+  if (!prof) return byMachine;
+  const rank = { low: 0, medium: 1, high: 2 } as const;
+  return rank[prof] < rank[byMachine] ? prof : byMachine;
+}
+
+/** Trần hiệu ứng theo hồ sơ hiệu năng (đăng ký từ perf/runtime để module này không phụ thuộc trình duyệt khi kiểm thử) */
+let profileGfx: (() => Quality) | null = null;
+export function setProfileGfx(fn: () => Quality): void {
+  profileGfx = fn;
 }
 
 /** Gọi lúc bắt đầu ván — mức đồ hoạ cố định suốt ván */
@@ -68,10 +68,6 @@ export function lockQuality(): Quality {
 
 export function quality(): Quality {
   return locked;
-}
-
-export function allowShadow(): boolean {
-  return QUALITY_SPEC[locked].shadow;
 }
 
 /** Bảng thông số dùng chung cho các trò */

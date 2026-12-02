@@ -11,11 +11,8 @@ import { breadcrumb, logError } from "../telemetry/errorLog";
 import { PlayerLock, type Body, type StartCheck } from "./playerLock";
 import { QualityGate, frameStats, judgeQuality, toGray, type FrameStats, type QualityVerdict } from "./quality";
 import { loadStation } from "./station";
-import { IS_IOS } from "../render/quality";
-
-/** Trên iPhone/iPad: tối đa ~20 fps suy luận AI (~50 ms/lần) để tránh nghẽn main thread khi chạy CPU */
-const IOS_MIN_DETECT_MS = 50;
-const QUALITY_SAMPLE_MS = IS_IOS ? 2000 : 500;
+import { currentProfile, diag, perfManager } from "../perf/runtime";
+import { AI_HOLD, CAMERA_FAULT, classify, RecoveryPlanner, type CameraState } from "./cameraHealth";
 
 /**
  * Lý do KHÔNG được tính điểm lúc này (cổng tính điểm). Game tạm dừng đồng hồ + khoá điểm khi khác null.
@@ -35,40 +32,66 @@ const CLEAR_MS = 300;
 /** Vùng giữa khung hình được dãn ra cả màn hình, để không phải với tay ra tận mép. */
 const REGION = { x0: 0.12, x1: 0.88, y0: 0.08, y1: 0.85 };
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-/** Không có khung hình mới trong chừng này (ms) khi trang đang hiện → coi như camera đứng, tự bật lại */
-const STALL_MS = 3000;
+/** một lần suy luận dài hơn chừng này được ghi vào nhật ký kỹ thuật (bằng chứng cho INFERENCE_SLOW / treo luồng chính) */
+const SLOW_FRAME_MS = 700;
+/** chu kỳ kiểm tra tình trạng camera */
+const CHECK_MS = 500;
+/** hết sự cố camera phải có hình liên tục chừng này mới cho chơi tiếp */
+const CLEAR_FAULT_MS = 800;
 /** Số lần nhận diện lỗi liên tiếp trước khi chuyển MediaPipe sang CPU */
 const MAX_DETECT_ERRORS = 3;
-/** Sau khi bị đứng, cần chừng này khung hình liên tiếp mới coi là camera đã ổn lại */
-const RECOVER_FRAMES = 15;
-/** Số lần tự khôi phục tối đa trong một lần đứng — quá thì báo lỗi, không thử vô hạn */
-const MAX_REVIVES = 5;
 
 /**
  * Model AI dùng chung cho cả phiên: đổi camera, chơi lại, chuyển người chơi đều KHÔNG tải lại model.
  * Chỉ tạo lại khi GPU hỏng (chuyển sang CPU).
  */
 const sharedTrackers = new Map<TrackingMode, Promise<FistTracker>>();
+/**
+ * AI MODEL MANAGER (rc.8): mỗi chế độ nhận diện chỉ MỘT mô hình cho cả trang (khoá khởi tạo bằng lời hứa dùng chung);
+ * đổi chế độ Pose ↔ Hand thì ĐÓNG mô hình kia trước khi tạo mô hình mới (mỗi mô hình MediaPipe là một vùng nhớ WASM riêng —
+ * giữ cả hai trên iPhone dễ bị hệ điều hành đóng trang). Backend theo hồ sơ hiệu năng (CPU = không tạo WebGL cho AI).
+ */
 async function getTracker(mode: TrackingMode): Promise<FistTracker> {
   let p = sharedTrackers.get(mode);
   if (!p) {
+    for (const [m, other] of [...sharedTrackers]) {
+      if (m === mode) continue;
+      sharedTrackers.delete(m);
+      void other.then((tr) => {
+        tr.close();
+        diag().counts.modelsClosed++;
+        diag().event("model_closed", { mode: m, reason: "đổi chế độ nhận diện" });
+      }).catch(() => {});
+    }
+    const cpuOnly = currentProfile().delegate === "CPU";
+    const d = diag();
+    d.phase("MODEL_LOADING", { mode, delegate: cpuOnly ? "CPU" : "GPU" });
+    const t0 = performance.now();
     p = (async () => {
       const { createTracker, withTimeout, MODEL_TIMEOUT_MS } = await import("./handTracker");
-      return withTimeout(
-        createTracker(mode),
+      const tr = await withTimeout(
+        createTracker(mode, cpuOnly),
         MODEL_TIMEOUT_MS,
         t("cam.modelSlow"),
       );
+      d.counts.modelsCreated++;
+      d.setInfo("delegate", tr.delegate);
+      d.phase("MODEL_READY", { mode, delegate: tr.delegate, source: tr.source, loadMs: Math.round(performance.now() - t0), models: d.counts.modelsCreated - d.counts.modelsClosed });
+      return tr;
     })();
     sharedTrackers.set(mode, p);
     // lỗi thì lần sau bấm thử lại sẽ tải từ đầu
-    p.catch(() => sharedTrackers.delete(mode));
+    p.catch((e) => {
+      sharedTrackers.delete(mode);
+      d.event("model_failed", { mode, msg: String((e as Error)?.message ?? e).slice(0, 200) });
+    });
   }
   return p;
 }
 
 export type CameraPhase = "permission" | "model" | "ready";
-export type CameraHealth = "ok" | "stalled" | "failed";
+/** báo cho game: ok · stalled (camera mất hình thật) · failed (hết lượt tự khôi phục) · ai-slow (camera tốt, AI chưa chạy kịp) */
+export type CameraHealth = "ok" | "stalled" | "failed" | "ai-slow";
 
 /** Camera + MediaPipe → cú đấm. Tay cũng được lộ ra để vẽ con trỏ. */
 export class CameraInput implements InputSource {
@@ -88,14 +111,27 @@ export class CameraInput implements InputSource {
   private lastVideoTime = -1;
   /** Mỗi chuỗi tick có một số; bắt đầu chuỗi mới thì chuỗi cũ tự dừng (tránh chạy 2 chuỗi song song) */
   private chain = 0;
-  private lastFrameAt = 0;
   private detectErrors = 0;
   private switchingCpu = false;
   private reviving: Promise<void> | null = null;
   private watchdog = 0;
-  private stalled = false;
-  private goodFrames = 0;
-  private revives = 0;
+  /** --- CAMERA HEALTH (rc.8): tín hiệu riêng cho camera và cho AI --- */
+  private state: CameraState = "INITIALIZING";
+  private health: CameraHealth = "ok";
+  private readonly planner = new RecoveryPlanner();
+  /** khung CAMERA mới gần nhất (rVFC hoặc video.currentTime tiến) — không phụ thuộc AI */
+  private lastVideoFrameAt = 0;
+  private lastCurTime = -1;
+  /** AI xử lý xong khung gần nhất */
+  private lastInferAt = 0;
+  private mutedSince = -1;
+  private faultClearSince = -1;
+  private slowSince = -1;
+  private lastChainRestart = 0;
+  /** phiên stream: kết quả mở camera / sự kiện track của phiên cũ bị bỏ qua */
+  private streamToken = 0;
+  /** chi tiết trạng thái (Diagnostics / màn hình nhân viên) */
+  onState: ((s: CameraState) => void) | null = null;
   /** Trạng thái khởi động (đang chờ quyền camera / đang tải AI / sẵn sàng) để hiện cho người dùng */
   onPhase: ((p: CameraPhase) => void) | null = null;
   /** Camera đứng / hồi lại / hỏng hẳn — game dùng để dừng đồng hồ và khoá tính điểm */
@@ -163,13 +199,14 @@ export class CameraInput implements InputSource {
       breadcrumb(`hand tracker ready (${this.tracker.delegate}/${this.tracker.source})`);
     }
     this.onPhase?.("ready");
+    this.warmup();
     this.running = true;
-    this.stalled = false;
-    this.revives = 0;
+    this.planner.reset();
+    this.lastVideoFrameAt = this.lastInferAt = performance.now();
     this.beginScoring();
     this.startChain();
-    this.watchdog ||= window.setInterval(this.checkStall, 1000);
-    this.qTimer ||= window.setInterval(this.sampleQuality, QUALITY_SAMPLE_MS);
+    this.watchdog ||= window.setInterval(this.check, CHECK_MS);
+    this.qTimer ||= window.setInterval(this.sampleQuality, 500);
   }
 
   stop(): void {
@@ -196,11 +233,29 @@ export class CameraInput implements InputSource {
     }
     this.running = true;
     this.scoring = false;
+    this.lastVideoFrameAt = Math.max(this.lastVideoFrameAt, performance.now());
     this.lock.release();
     this.lock.zone = loadStation().zone;
     this.startChain();
-    this.watchdog ||= window.setInterval(this.checkStall, 1000);
-    this.qTimer ||= window.setInterval(this.sampleQuality, QUALITY_SAMPLE_MS);
+    this.watchdog ||= window.setInterval(this.check, CHECK_MS);
+    this.qTimer ||= window.setInterval(this.sampleQuality, 500);
+  }
+
+  private warmed = false;
+  /** AI_WARMUP: chạy thử MỘT lần trên khung thật, đo thời gian (lần suy luận đầu thường chậm nhất) */
+  private warmup(): void {
+    if (this.warmed || !this.tracker || this.video.readyState < 2 || !this.video.videoWidth) return;
+    this.warmed = true;
+    const d = diag();
+    d.phase("AI_WARMUP");
+    const t0 = performance.now();
+    try {
+      this.lastDetectTs = Math.max(performance.now(), this.lastDetectTs + 1);
+      this.tracker.detectFists(this.video, this.lastDetectTs);
+    } catch (e) {
+      d.event("warmup_failed", { msg: String((e as Error)?.message ?? e).slice(0, 200) });
+    }
+    d.phase("PLAY_READY", { firstInferenceMs: Math.round(performance.now() - t0), delegate: this.tracker.delegate });
   }
 
   /** Thông tin camera đang chạy (Diagnostics) */
@@ -322,6 +377,7 @@ export class CameraInput implements InputSource {
   /** Tắt camera (đèn camera tắt) nhưng GIỮ mô hình AI đã tải — lần chơi sau chỉ mở lại camera, không tải lại model */
   releaseStream(): void {
     this.stop();
+    this.streamToken++;
     window.clearInterval(this.qTimer);
     this.qTimer = 0;
     stopCamera(this.stream);
@@ -331,6 +387,7 @@ export class CameraInput implements InputSource {
 
   dispose(): void {
     this.stop();
+    this.streamToken++;
     window.clearInterval(this.qTimer);
     this.qTimer = 0;
     stopCamera(this.stream);
@@ -340,28 +397,37 @@ export class CameraInput implements InputSource {
   }
 
   /**
-   * Bật lại camera sau khi trang bị ẩn (chuyển app, mở Messenger để chia sẻ, khoá màn hình...).
-   * iOS/Android thường dừng video hoặc kết thúc luôn track camera khi trang ở nền.
+   * Bật lại camera sau khi trang bị ẩn (chuyển app, mở Messenger để chia sẻ, khoá màn hình...) hoặc khi bộ khôi phục
+   * yêu cầu. MỘT tiến trình tại một thời điểm (khoá `reviving`); chỉ mở lại camera khi track đã kết thúc hoặc khi được
+   * yêu cầu rõ (sự cố CAMERA_INTERRUPTED đã xác định). Track còn "live" thì chỉ play() lại — không tạo stream trùng.
    */
   revive(reason: string, forceReopen = false): Promise<void> {
     if (!this.running) return Promise.resolve();
     this.reviving ??= (async () => {
+      const d = diag();
+      const alive = this.streamAlive();
+      const reopen = !alive || forceReopen;
       try {
-        const alive = this.streamAlive();
-        breadcrumb(`camera revive (${reason}) track=${alive ? "live" : "ended"} paused=${this.video.paused} force=${forceReopen}`);
-        // Track báo "live" nhưng không có khung hình mới (hay gặp với webcam USB / Continuity Camera):
-        // không tin readyState, mở lại stream.
-        if (!alive || forceReopen) {
+        breadcrumb(`camera revive (${reason}) track=${alive ? "live" : "ended"} paused=${this.video.paused} reopen=${reopen}`);
+        d.event("camera_revive", { reason, track: alive ? "live" : "ended", paused: this.video.paused, reopen, state: this.state, opens: d.counts.cameraOpens });
+        if (reopen) {
+          // giải phóng ĐÚNG tài nguyên cũ trước khi xin camera mới (không giữ hai stream cùng lúc)
           stopCamera(this.stream);
           this.stream = null;
+          this.video.srcObject = null;
           await this.openStream();
         } else if (this.video.paused) {
           await this.video.play();
         }
-        this.lastFrameAt = performance.now();
+        if (!this.running) return;
+        // thời gian ân hạn: chờ khung mới trước khi kết luận lại
+        const now = performance.now();
+        this.lastVideoFrameAt = Math.max(this.lastVideoFrameAt, now);
+        this.lastInferAt = Math.max(this.lastInferAt, now);
         this.startChain();
       } catch (e) {
         logError(e, "warn", { where: "CameraInput.revive", reason });
+        d.event("camera_revive_failed", { reason, name: (e as Error)?.name, msg: String((e as Error)?.message ?? e).slice(0, 200) });
       } finally {
         this.reviving = null;
       }
@@ -369,11 +435,44 @@ export class CameraInput implements InputSource {
     return this.reviving;
   }
 
+  /** Người dùng bấm "Kết nối lại camera" sau RECOVERY_FAILED: một vòng thử mới (vẫn có giới hạn) */
+  reconnect(): Promise<void> {
+    this.planner.manual();
+    diag().event("camera_reconnect_manual", { state: this.state });
+    this.setState("RECOVERING");
+    return this.revive("manual", true).then(() => this.check());
+  }
+
   private async openStream(): Promise<void> {
-    this.stream = await openCamera(this.video, this.deviceId);
-    for (const t of this.stream.getVideoTracks()) {
-      t.addEventListener("ended", () => breadcrumb("camera track ended"));
-      t.addEventListener("mute", () => breadcrumb("camera track muted"));
+    const token = ++this.streamToken;
+    const s = await openCamera(this.video, this.deviceId);
+    if (token !== this.streamToken) {
+      // phiên đã bị huỷ (tắt camera / đổi camera) trong lúc chờ quyền → bỏ stream vừa mở, không gắn vào game
+      stopCamera(s);
+      if (this.video.srcObject === s) this.video.srcObject = null;
+      diag().event("camera_open_stale", { token });
+      throw Object.assign(new Error("camera session superseded"), { name: "AbortError" });
+    }
+    this.stream = s;
+    this.mutedSince = -1;
+    for (const t of s.getVideoTracks()) {
+      t.addEventListener("ended", () => {
+        if (token !== this.streamToken) return;
+        breadcrumb("camera track ended");
+        diag().event("camera_track_ended", { label: t.label.slice(0, 40) });
+        this.check();
+      });
+      t.addEventListener("mute", () => {
+        if (token !== this.streamToken) return;
+        breadcrumb("camera track muted");
+        this.mutedSince = performance.now();
+        diag().event("camera_track_muted", {});
+      });
+      t.addEventListener("unmute", () => {
+        if (token !== this.streamToken) return;
+        this.mutedSince = -1;
+        diag().event("camera_track_unmuted", {});
+      });
     }
     breadcrumb("camera opened");
   }
@@ -382,52 +481,133 @@ export class CameraInput implements InputSource {
     return !!this.stream?.getVideoTracks().some((t) => t.readyState === "live");
   }
 
+  /** Chuỗi xử lý khung DUY NHẤT: chuỗi mới tăng số, chuỗi cũ tự dừng ở lần gọi kế tiếp */
   private startChain(): void {
     const id = ++this.chain;
-    this.lastFrameAt = performance.now();
+    // ân hạn cho chuỗi mới: chưa xử lý khung nào không có nghĩa là AI chậm
+    this.lastInferAt = Math.max(this.lastInferAt, performance.now());
     this.tick(id);
   }
 
-  private checkStall = () => {
-    if (!this.running || this.reviving || document.visibilityState !== "visible") return;
-    const idle = performance.now() - this.lastFrameAt;
-    if (idle < STALL_MS) return;
-    if (!this.stalled) {
-      this.stalled = true;
-      this.goodFrames = 0;
-      this.onHealth?.("stalled");
-    }
-    if (this.revives >= MAX_REVIVES) {
-      this.onHealth?.("failed");
+  private setState(next: CameraState): void {
+    if (next === this.state) return;
+    const prev = this.state;
+    this.state = next;
+    const v = this.video;
+    const track = this.stream?.getVideoTracks()[0];
+    diag().event("camera_state", {
+      from: prev,
+      to: next,
+      videoIdleMs: Math.round(performance.now() - this.lastVideoFrameAt),
+      aiIdleMs: Math.round(performance.now() - this.lastInferAt),
+      track: track?.readyState ?? "none",
+      muted: track?.muted,
+      paused: v.paused,
+      readyState: v.readyState,
+      delegate: this.delegate,
+      scoring: this.scoring,
+      plays: this.planner.plays,
+      reopens: this.planner.reopens,
+    });
+    this.onState?.(next);
+  }
+
+  private emitHealth(h: CameraHealth): void {
+    if (h === this.health) return;
+    this.health = h;
+    this.onHealth?.(h);
+  }
+
+  get cameraState(): CameraState {
+    return this.state;
+  }
+
+  /**
+   * KIỂM TRA TÌNH TRẠNG (mỗi 0,5 s + khi track ended): phân loại bằng NHIỀU tín hiệu — track.readyState, mute,
+   * video.currentTime / rVFC (khung camera) và thời điểm AI xử lý xong (khung AI) — rồi quyết định MỘT hành động.
+   */
+  private check = (): void => {
+    if (!this.running) return;
+    const now = performance.now();
+    const v = this.video;
+    if (document.visibilityState !== "visible") {
+      // trang ẩn: iOS dừng camera là bình thường — không tính là sự cố; khi hiện lại có thời gian ân hạn
+      this.lastVideoFrameAt = this.lastInferAt = now;
       return;
     }
-    this.revives++;
-    const track = this.stream?.getVideoTracks()[0];
-    const err = new Error("Camera không có khung hình mới");
-    err.name = "CameraStall";
-    logError(err, "warn", {
-      where: "CameraInput.watchdog",
-      idleMs: Math.round(idle),
-      revives: this.revives,
-      videoPaused: this.video.paused,
-      videoReadyState: this.video.readyState,
-      trackState: track?.readyState ?? "none",
-      trackMuted: track?.muted,
-      delegate: this.delegate,
-    });
-    // lần đầu thử play lại; từ lần hai mở lại hẳn stream
-    void this.revive("watchdog", this.revives >= 2);
-  };
-
-  /** Có khung hình mới: nếu đang đứng thì đếm đủ khung liên tiếp mới báo đã ổn */
-  private frameArrived(): void {
-    if (!this.stalled) return;
-    if (++this.goodFrames >= RECOVER_FRAMES) {
-      this.stalled = false;
-      this.revives = 0;
-      this.onHealth?.("ok");
+    // khung camera theo currentTime (vẫn đúng khi rVFC không gọi hoặc AI đang chiếm luồng chính)
+    if (v.currentTime !== this.lastCurTime) {
+      this.lastCurTime = v.currentTime;
+      if (v.readyState >= 2 && !v.paused) this.lastVideoFrameAt = now;
     }
-  }
+    const tr = this.stream?.getVideoTracks()[0];
+    const sig = {
+      now,
+      visible: true,
+      // đang chạy mà không còn stream (lần mở lại vừa thất bại) = camera bị ngắt, KHÔNG phải "đang khởi tạo"
+      // (nếu coi là khởi tạo thì bộ khôi phục dừng và game có thể chạy tiếp khi không có camera)
+      track: (!tr ? (this.reviving ? "none" : "ended") : tr.readyState === "live" ? "live" : "ended") as "live" | "ended" | "none",
+      mutedSince: tr?.muted ? (this.mutedSince >= 0 ? this.mutedSince : (this.mutedSince = now)) : -1,
+      lastVideoFrameAt: this.lastVideoFrameAt,
+      lastInferAt: this.lastInferAt,
+      modelBusy: this.switchingCpu || !this.tracker,
+    };
+    if (!tr?.muted) this.mutedSince = -1;
+    let state = classify(sig);
+    if (this.planner.failed && CAMERA_FAULT.has(state)) state = "RECOVERY_FAILED";
+    else if (this.reviving && CAMERA_FAULT.has(state)) state = "RECOVERING";
+    this.setState(state);
+
+    // --- báo cho game ---
+    if (CAMERA_FAULT.has(state)) {
+      this.faultClearSince = -1;
+      this.emitHealth(state === "RECOVERY_FAILED" ? "failed" : "stalled");
+    } else if (this.health === "stalled" || this.health === "failed") {
+      // hết sự cố camera: cần có hình liên tục một lúc mới cho chơi tiếp (không nhấp nháy dừng/chạy)
+      if (this.faultClearSince < 0) this.faultClearSince = now;
+      if (now - this.faultClearSince >= CLEAR_FAULT_MS) {
+        this.planner.reset();
+        this.emitHealth(this.scoring && AI_HOLD.has(state) ? "ai-slow" : "ok");
+      }
+    } else {
+      this.emitHealth(this.scoring && AI_HOLD.has(state) ? "ai-slow" : "ok");
+      if (state === "TRACKING") this.planner.reset();
+    }
+
+    // --- AI không chạy trong khi camera vẫn có hình: chỉ khởi động lại chuỗi xử lý (không đụng camera / mô hình) ---
+    if (state === "INFERENCE_SLOW") {
+      if (this.slowSince < 0) this.slowSince = now;
+      if (now - this.slowSince >= 3000 && now - this.lastChainRestart >= 3000) {
+        this.lastChainRestart = now;
+        diag().event("ai_loop_restart", { aiIdleMs: Math.round(now - this.lastInferAt), delegate: this.delegate });
+        this.startChain();
+      }
+    } else this.slowSince = -1;
+
+    // --- khôi phục camera: một hành động, có giãn cách, có giới hạn, không chạy chồng ---
+    if (this.reviving) return;
+    const act = this.planner.decide(state, sig);
+    if (act.kind === "play") void this.revive("frame-stalled", false);
+    else if (act.kind === "reopen") {
+      const err = new Error("Camera không có khung hình mới");
+      err.name = "CameraInterrupted";
+      logError(err, "warn", {
+        where: "CameraInput.check",
+        attempt: act.attempt,
+        videoIdleMs: Math.round(now - this.lastVideoFrameAt),
+        trackState: sig.track,
+        trackMuted: tr?.muted,
+        videoPaused: v.paused,
+        videoReadyState: v.readyState,
+        delegate: this.delegate,
+      });
+      void this.revive(`interrupted#${act.attempt}`, true);
+    } else if (act.kind === "fail") {
+      diag().event("camera_recovery_failed", { reopens: this.planner.reopens });
+      this.setState("RECOVERY_FAILED");
+      this.emitHealth("failed");
+    }
+  };
 
   /**
    * LATEST FRAME PROCESSING (Phần 54.4): requestVideoFrameCallback gọi một lần cho mỗi khung camera.
@@ -435,17 +615,17 @@ export class CameraInput implements InputSource {
    * MỚI NHẤT — các khung ở giữa bị bỏ, không bao giờ có hàng đợi, độ trễ không tăng dần theo thời gian.
    * Cùng một khung không bao giờ xử lý hai lần (so currentTime / mediaTime).
    */
-  private lastProcessAt = 0;
-
   private tick = (id: number, now?: number, meta?: VideoFrameMeta) => {
     if (!this.running || id !== this.chain) return;
     const v = this.video;
     try {
       const mediaTime = meta?.mediaTime ?? v.currentTime;
-      if (v.readyState >= 2 && mediaTime !== this.lastVideoTime && this.tracker && !this.switchingCpu) {
+      const fresh = v.readyState >= 2 && v.videoWidth > 0 && mediaTime !== this.lastVideoTime;
+      // khung CAMERA mới — ghi nhận kể cả khi AI chưa sẵn sàng (không đánh đồng "AI chưa chạy" với "camera mất")
+      if (fresh) this.lastVideoFrameAt = performance.now();
+      if (fresh && this.tracker && !this.switchingCpu) {
         this.lastVideoTime = mediaTime;
         const t = performance.now();
-        this.lastFrameAt = t;
         if (meta) {
           latency.framesPresented(meta.presentedFrames, t);
           if (this.lastPresented && meta.presentedFrames - this.lastPresented > 1) latency.skipped += meta.presentedFrames - this.lastPresented - 1;
@@ -455,14 +635,13 @@ export class CameraInput implements InputSource {
         // để độ tuổi kết quả AI và độ trễ đo được là thật, không phải lúc xử lý xong.
         const capture = meta?.captureTime && meta.captureTime <= t && t - meta.captureTime < 1000 ? meta.captureTime : (now ?? t);
         latency.frameAge.push(t - capture);
-        this.frameArrived();
-        // Trên iOS: giới hạn nhịp gọi AI (~20 fps) để CPU kịp render mượt 60 fps và đỡ nóng máy
-        if (!IS_IOS || t - this.lastProcessAt >= IOS_MIN_DETECT_MS) {
-          this.lastProcessAt = t;
-          this.process(capture);
-          latency.inference.push(performance.now() - t);
-          latency.frameProcessed(t);
-        }
+        this.process(capture);
+        const inf = performance.now() - t;
+        this.lastInferAt = performance.now();
+        if (inf >= SLOW_FRAME_MS) diag().event("inference_slow_frame", { ms: Math.round(inf), delegate: this.delegate, scoring: this.scoring });
+        latency.inference.push(inf);
+        if (this.scoring) perfManager.inference(inf);
+        latency.frameProcessed(t);
         this.detectErrors = 0;
       }
     } catch (e) {
@@ -486,8 +665,13 @@ export class CameraInput implements InputSource {
     void (async () => {
       try {
         const { createTracker } = await import("./handTracker");
-        const next = await createTracker(this.mode, true);
+        diag().event("ai_switch_cpu", { reason: "lỗi nhận diện liên tiếp (GPU)", errors: this.detectErrors });
+        // giải phóng mô hình GPU TRƯỚC khi tạo mô hình CPU — không giữ hai backend cùng lúc
         this.tracker?.close();
+        this.tracker = null;
+        diag().counts.modelsClosed++;
+        const next = await createTracker(this.mode, true);
+        diag().counts.modelsCreated++;
         this.tracker = next;
         sharedTrackers.set(this.mode, Promise.resolve(next));
         this.detectErrors = 0;
@@ -547,7 +731,8 @@ export class CameraInput implements InputSource {
       x: clamp01((nx - REGION.x0) / (REGION.x1 - REGION.x0)),
       y: clamp01((ny - REGION.y0) / (REGION.y1 - REGION.y0)),
     });
-    const blocked = this.block !== null;
+    // camera / AI chưa ổn (đang khôi phục) → không phát cú đấm, không cộng điểm
+    const blocked = this.block !== null || this.health !== "ok";
     fists.forEach((f, i) => {
       const p = toScreen(f.x, f.y);
       const hand = f.side;

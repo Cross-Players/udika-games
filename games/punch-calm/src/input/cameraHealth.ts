@@ -1,0 +1,122 @@
+/**
+ * CAMERA HEALTH (rc.8 — P0 camera recovery crash fix).
+ *
+ * Lỗi cũ (đã xác minh bằng mã nguồn + ảnh thiết bị thật): watchdog coi "AI không xử lý khung nào trong 3 s" là
+ * "camera mất hình", trong khi khung hình camera vẫn chạy (preview vẫn hiện người chơi). Sau đó cứ mỗi giây thử
+ * khôi phục một lần, từ lần 2 trở đi TẮT và MỞ LẠI getUserMedia — kể cả khi mô hình AI đang tải / đang chuyển CPU.
+ *
+ * Module này THUẦN (không DOM) để kiểm thử: nhận các tín hiệu đo được, trả về trạng thái + hành động.
+ * Nguyên tắc: không đánh đồng "không thấy tay" / "AI chậm" với "camera mất"; chỉ mở lại camera khi có bằng chứng
+ * từ chính camera (track ended / mute kéo dài / video không tiến) và có giãn cách, có giới hạn.
+ */
+export type CameraState =
+  | "INITIALIZING"
+  | "CAMERA_READY"
+  | "AI_WARMUP"
+  | "TRACKING"
+  | "NO_HAND_DETECTED"
+  | "LOW_CONFIDENCE"
+  | "INFERENCE_SLOW"
+  | "FRAME_STALLED"
+  | "CAMERA_INTERRUPTED"
+  | "RECOVERING"
+  | "RECOVERY_FAILED";
+
+/** Trạng thái do CAMERA (cần dừng đồng hồ vì không có hình) */
+export const CAMERA_FAULT: ReadonlySet<CameraState> = new Set(["FRAME_STALLED", "CAMERA_INTERRUPTED", "RECOVERING", "RECOVERY_FAILED"]);
+/** Trạng thái do AI (camera vẫn tốt; dừng tính điểm nhưng KHÔNG đụng tới camera) */
+export const AI_HOLD: ReadonlySet<CameraState> = new Set(["AI_WARMUP", "INFERENCE_SLOW"]);
+
+export interface HealthSignals {
+  now: number;
+  visible: boolean;
+  /** readyState của track video: "live" | "ended" | "none" (không có stream) */
+  track: "live" | "ended" | "none";
+  /** track.muted liên tục từ thời điểm này (ms), -1 nếu không mute */
+  mutedSince: number;
+  /** lần cuối thấy KHUNG CAMERA mới (rVFC hoặc video.currentTime tiến) — độc lập với AI */
+  lastVideoFrameAt: number;
+  /** lần cuối AI suy luận xong một khung */
+  lastInferAt: number;
+  /** mô hình AI đang tải / đang chuyển backend → AI chưa thể chạy, không phải lỗi camera */
+  modelBusy: boolean;
+}
+
+export const HEALTH = {
+  /** video không có khung mới chừng này → FRAME_STALLED (thử play lại, không mở lại camera) */
+  FRAME_STALL_MS: 2500,
+  /** video không có khung mới chừng này → CAMERA_INTERRUPTED (được phép mở lại camera) */
+  INTERRUPT_MS: 6000,
+  /** track bị mute liên tục chừng này → CAMERA_INTERRUPTED (iOS mute khi cuộc gọi / app khác dùng camera) */
+  MUTE_MS: 1500,
+  /** camera chạy nhưng AI không xong khung nào chừng này → INFERENCE_SLOW */
+  INFER_SLOW_MS: 2000,
+  /** số lần mở lại camera tối đa cho một sự cố */
+  MAX_REOPENS: 3,
+  /** giãn cách giữa các lần thử (ms): lần 1, 2, 3 … */
+  BACKOFF_MS: [1500, 4000, 8000],
+  /** khung camera mới hơn chừng này = camera chắc chắn đang ra hình */
+  FRESH_MS: 1000,
+  /** số lần play() lại video tối đa cho một sự cố trước khi chờ bằng chứng mạnh hơn */
+  MAX_PLAYS: 2,
+} as const;
+
+/** Phân loại tình trạng từ tín hiệu đo được. Không bao giờ trả về NO_HAND/LOW_CONFIDENCE (đó là việc của cổng tính điểm). */
+export function classify(s: HealthSignals): CameraState {
+  if (s.track === "none") return "INITIALIZING";
+  if (s.track === "ended") return "CAMERA_INTERRUPTED";
+  if (s.mutedSince >= 0 && s.now - s.mutedSince >= HEALTH.MUTE_MS) return "CAMERA_INTERRUPTED";
+  const videoIdle = s.now - s.lastVideoFrameAt;
+  if (videoIdle >= HEALTH.INTERRUPT_MS) return "CAMERA_INTERRUPTED";
+  if (videoIdle >= HEALTH.FRAME_STALL_MS) return "FRAME_STALLED";
+  // camera vẫn ra hình từ đây trở xuống
+  if (s.modelBusy) return "AI_WARMUP";
+  // "AI chậm" chỉ khi camera CHẮC CHẮN đang ra hình (khung mới < 1 s). Video vừa ngừng thì để phép đo camera
+  // quyết định (FRAME_STALLED sau 2,5 s) — không báo nhầm thành lỗi AI.
+  if (s.now - s.lastInferAt >= HEALTH.INFER_SLOW_MS && videoIdle < HEALTH.FRESH_MS) return "INFERENCE_SLOW";
+  return "TRACKING";
+}
+
+export type RecoveryAction = { kind: "none" } | { kind: "play" } | { kind: "reopen"; attempt: number } | { kind: "fail" };
+
+/**
+ * Kế hoạch khôi phục cho MỘT sự cố camera: một hành động mỗi lần, có giãn cách, có giới hạn.
+ * Không hành động khi đang có tiến trình khôi phục (khoá ở phía gọi), khi trang ẩn, hay khi lỗi chỉ ở phía AI.
+ */
+export class RecoveryPlanner {
+  plays = 0;
+  reopens = 0;
+  private nextAt = 0;
+  failed = false;
+
+  reset(): void {
+    this.plays = this.reopens = 0;
+    this.nextAt = 0;
+    this.failed = false;
+  }
+
+  /** người dùng bấm "Kết nối lại camera": cho phép một vòng thử mới */
+  manual(): void {
+    this.reset();
+  }
+
+  decide(state: CameraState, s: Pick<HealthSignals, "now" | "visible" | "modelBusy">): RecoveryAction {
+    if (!s.visible || this.failed) return { kind: "none" };
+    if (state !== "FRAME_STALLED" && state !== "CAMERA_INTERRUPTED") return { kind: "none" };
+    if (s.now < this.nextAt) return { kind: "none" };
+    // không mở lại camera khi mô hình AI đang tải / đổi backend (hai việc nặng bộ nhớ cùng lúc trên iPhone)
+    if (state === "FRAME_STALLED" || s.modelBusy) {
+      if (this.plays >= HEALTH.MAX_PLAYS) return { kind: "none" }; // chờ: hoặc hồi lại, hoặc thành INTERRUPTED
+      this.plays++;
+      this.nextAt = s.now + HEALTH.BACKOFF_MS[0];
+      return { kind: "play" };
+    }
+    if (this.reopens >= HEALTH.MAX_REOPENS) {
+      this.failed = true;
+      return { kind: "fail" };
+    }
+    const attempt = ++this.reopens;
+    this.nextAt = s.now + HEALTH.BACKOFF_MS[Math.min(attempt, HEALTH.BACKOFF_MS.length) - 1];
+    return { kind: "reopen", attempt };
+  }
+}

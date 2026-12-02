@@ -1,5 +1,5 @@
+import { maxDpr } from "../perf/runtime";
 // Pháo hoa ăn mừng kỷ lục mới — vẽ bằng canvas, tự dừng sau vài giây.
-import { MAX_DPR } from "../render/quality";
 
 interface Spark {
   x: number;
@@ -28,7 +28,7 @@ export class Fireworks {
   /** Bắn pháo hoa trong durationMs */
   start(durationMs = 5000): void {
     if (!this.ctx || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    const dpr = maxDpr();
     this.canvas.width = Math.round(innerWidth * dpr);
     this.canvas.height = Math.round(innerHeight * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

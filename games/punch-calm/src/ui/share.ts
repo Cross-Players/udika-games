@@ -1,10 +1,7 @@
 // Nút chia sẻ nhanh: điện thoại dùng bảng chia sẻ của hệ điều hành (Zalo, Messenger, Facebook...),
 // máy tính hiện hộp chọn mạng xã hội + sao chép link.
 
-import { BASE_URL } from "../baseUrl";
-
-export const SITE_URL: string =
-  import.meta.env.VITE_SITE_URL || `${location.origin}${BASE_URL === "/" ? "" : BASE_URL.replace(/\/$/, "")}`;
+export const SITE_URL: string = import.meta.env.VITE_SITE_URL || location.origin;
 
 function shareText(score: number, best: number): string {
   if (score > 0)

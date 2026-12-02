@@ -1,7 +1,7 @@
 {
   "name": "punch-calm",
   "private": true,
-  "version": "0.9.0-rc.6",
+  "version": "0.9.0-rc.8",
   "type": "module",
   "scripts": {
     "predev": "node scripts/prepare-assets.mjs",
@@ -11,14 +11,15 @@
     "prebuild": "node scripts/prepare-assets.mjs",
     "build": "tsc --noEmit && vite build && node scripts/build-sw.mjs dist",
     "preview": "vite preview",
-    "test": "tsc -p tsconfig.test.json && node scripts/fix-test-imports.mjs && node --test tests/*.test.cjs tests/*.test.mjs",
+    "test": "tsc -p tsconfig.test.json && node scripts/fix-test-imports.mjs && node scripts/run-tests.mjs",
     "build:event": "node scripts/prepare-assets.mjs --event && tsc --noEmit && vite build --mode event && node scripts/build-sw.mjs dist && node scripts/audit-offline.mjs dist",
     "fetch:runtime": "node scripts/fetch-runtime.mjs",
     "package:event": "npm run build:event && node scripts/fetch-runtime.mjs && node scripts/package-event.mjs --style adult",
     "syscheck": "node server/syscheck.mjs --dir dist --data arena-data",
     "start:local": "node server/arena-server.mjs --dir dist --data arena-data --open",
     "build:event:kids": "node scripts/prepare-assets.mjs --event && tsc --noEmit && vite build --mode event-kids && node scripts/build-sw.mjs dist && node scripts/audit-offline.mjs dist",
-    "package:event:kids": "npm run build:event:kids && node scripts/fetch-runtime.mjs && node scripts/package-event.mjs --style kids"
+    "package:event:kids": "npm run build:event:kids && node scripts/fetch-runtime.mjs && node scripts/package-event.mjs --style kids",
+    "build:web": "node scripts/prepare-assets.mjs && tsc --noEmit && vite build --base /punch-calm/ && node scripts/build-sw.mjs dist && node scripts/check-base.mjs dist /punch-calm/ && node scripts/package-web.mjs /punch-calm/"
   },
   "devDependencies": {
     "@vitejs/plugin-basic-ssl": "^2.3.0",

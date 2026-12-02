@@ -1,10 +1,10 @@
+import "../net/installGuard";
 /**
  * TRỌNG TÀI — xác nhận kết quả chính thức của trận Arena đang gắn với chương trình (cảnh VINH DANH chỉ phát được sau bước này).
  * Thấy các cờ bất thường do máy chủ gắn (không phải chống gian lận tuyệt đối — trọng tài quyết định). Cần mã PIN trọng tài.
  */
 import { ShowClient, type ArenaStanding, type ShowState } from "./client";
 import { esc } from "./scenes";
-import { assetUrl } from "../baseUrl";
 
 const app = document.getElementById("app")!;
 const toastBox = document.getElementById("toast")!;
@@ -21,15 +21,18 @@ const FLAG: Record<string, string> = {
   pts_per_hit: "điểm/cú bất thường",
   combo_gt_hits: "combo > số cú",
   score_drop: "điểm giảm",
-  early_final: "chốt điểm sớm",
   hits_decreased: "số cú giảm",
-  camera_blocked: "camera bị che",
+  bad_score: "dữ liệu điểm sai",
+  camera_blocked: "camera bị che / gián đoạn",
+  early_finish: "hoàn thành sớm",
+  no_final: "thiếu điểm chốt",
+  disconnected: "mất kết nối",
 };
 
 async function main(): Promise<void> {
   let pin = "";
   try {
-    const r = await fetch(assetUrl("show/api/local-pins"), { cache: "no-store" });
+    const r = await fetch("/show/api/local-pins", { cache: "no-store" });
     if (r.ok) pin = (await r.json()).referee ?? "";
   } catch {
     /* bỏ qua */
@@ -68,7 +71,7 @@ function go(pin: string, name: string): void {
       <p class="mline">Trạng thái: <b>${esc(a.state)}</b> · ${r ? (r.confirmed ? "<span style='color:#8dffc4'>KẾT QUẢ ĐÃ XÁC NHẬN</span>" : "<span class='warn'>KẾT QUẢ CHỜ XÁC NHẬN</span>") : "chưa có kết quả"}</p>
       ${teams.length ? `<table><tr><th>Hạng</th><th>Đội</th><th>Điểm</th></tr>${teams.map((t) => `<tr><td>${t.rank ?? "–"}</td><td>${esc(t.name)}</td><td>${t.score.toLocaleString("vi-VN")}</td></tr>`).join("")}</table>` : ""}
       <table><tr><th>Hạng</th><th>Người chơi</th><th>Điểm</th><th>Cờ (máy chủ gắn — cần xem xét)</th><th></th></tr>
-      ${list.map((p) => `<tr><td>${p.rank ?? "–"}</td><td>${esc(p.name)}${p.status && p.status !== "ok" ? ` <small>(${esc(p.status)})</small>` : ""}</td><td>${p.score.toLocaleString("vi-VN")}</td><td class="flag">${(p.flags ?? []).map((f) => esc(FLAG[f] ?? f)).join(", ")}</td><td>${r && !r.confirmed ? `<button class="btn sm ghost" data-void="${esc(p.id)}" data-on="${p.status === "void" ? "" : "1"}">${p.status === "void" ? "Bỏ huỷ" : "Huỷ kết quả"}</button>` : ""}</td></tr>`).join("")}</table>
+      ${list.map((p) => `<tr><td>${p.rank ?? "–"}</td><td>${esc(p.name)}${p.status && p.status !== "ok" ? ` <small>(${esc(p.status)})</small>` : ""}</td><td>${p.score.toLocaleString("vi-VN")}</td><td class="flag">${(p.flags ?? []).map((f) => esc(f === "disconnected" && p.drops ? `${FLAG[f] ?? f} ×${p.drops} (~${Math.round((p.lostMs ?? 0) / 1000)} s)` : FLAG[f] ?? f)).join(", ")}</td><td>${r && !r.confirmed ? `<button class="btn sm ghost" data-void="${esc(p.id)}" data-on="${p.status === "void" ? "" : "1"}">${p.status === "void" ? "Bỏ huỷ" : "Huỷ kết quả"}</button>` : ""}</td></tr>`).join("")}</table>
       ${r && !r.confirmed ? `<button class="btn take" id="confirm">XÁC NHẬN KẾT QUẢ CHÍNH THỨC</button>` : ""}</div>`;
     app.querySelector<HTMLButtonElement>("#confirm")?.addEventListener("click", async () => {
       if (!confirm("Xác nhận kết quả chính thức? Sau khi xác nhận, kết quả được lưu và có thể vinh danh.")) return;

@@ -365,8 +365,15 @@ export class Game {
   }
 
   /** Camera báo đứng hình / hồi lại. Đang đứng thì dừng đồng hồ, khoá tính điểm, giữ nguyên điểm và cấp. */
-  setCameraHealth(h: "ok" | "stalled" | "failed"): void {
-    this.setBlocker("camera", h !== "ok");
+  setCameraHealth(h: "ok" | "stalled" | "failed" | "ai-slow"): void {
+    // camera mất hình thật ≠ AI chậm: hai lý do riêng, đều dừng đồng hồ + khoá điểm. Bật lý do mới TRƯỚC rồi mới tắt
+    // lý do cũ, để chuyển giữa hai lý do không lọt một nhịp "chơi tiếp".
+    const cam = h === "stalled" || h === "failed";
+    const ai = h === "ai-slow";
+    if (cam) this.setBlocker("camera", true);
+    if (ai) this.setBlocker("ai", true);
+    if (!cam) this.setBlocker("camera", false);
+    if (!ai) this.setBlocker("ai", false);
   }
 
   /**
@@ -437,10 +444,19 @@ export class Game {
     this.ensureLoop();
   }
 
+  /** rc.8: thời gian còn lại của ván (ms) — cho checkpoint chẩn đoán */
+  timeLeftMs(now = performance.now()): number {
+    return this.clock.remaining(now);
+  }
+
+  /** rc.8: gọi mỗi khung đang chơi (theo dõi hiệu năng / lưu checkpoint) — không ảnh hưởng luật chơi */
+  onFrame: ((now: number) => void) | null = null;
+
   private loop(now: number): void {
     this.raf = 0;
     try {
       this.frame(now);
+      if (this.state === "playing") this.onFrame?.(now);
     } catch (e) {
       // Một lỗi lẻ không được làm đứng cả game: báo lỗi rồi chạy tiếp khung sau.
       logError(e, "error", { where: "Game.loop" });

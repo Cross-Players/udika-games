@@ -1,4 +1,4 @@
-# PUNCH CALM 0.9.0-rc.6 – HƯỚNG DẪN KẾT NỐI CAMERA
+# PUNCH CALM 0.9.0-rc.7 – HƯỚNG DẪN KẾT NỐI CAMERA
 
 > Nhận diện chạy **hoàn toàn trên máy** (MediaPipe trong trình duyệt). Không gửi hình ảnh ra ngoài, không lưu video. Camera được tắt khi rời trò chơi.
 > **Trạng thái nghiệm thu:** chưa nghiệm thu camera thật cho bản rc.6 (NOT TESTED). Mọi con số độ chính xác, FPS hay độ trễ trên camera thật đều phải đo bằng phiếu trong `KICH_BAN_NGHIEM_THU_THIET_BI_THAT.md`.

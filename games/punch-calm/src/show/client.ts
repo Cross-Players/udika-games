@@ -4,8 +4,6 @@
  * - Kết nối lại: nhận ẢNH CHỤP mới nhất trước rồi mới cập nhật tiếp (không dùng dữ liệu cũ của phiên trước).
  * - Đồng hồ máy chủ: mỗi bản tin kèm giờ máy chủ → offset (đồng hồ đếm ngược / trận trên LED khớp máy chủ).
  */
-import { BASE_URL } from "../baseUrl";
-
 export type Scene = "standby" | "welcome" | "kv" | "video" | "guide" | "lobby" | "teams" | "countdown" | "gameplay" | "leaderboard" | "result" | "honor" | "break" | "end";
 export const SCENE_LIST: Scene[] = ["welcome", "kv", "video", "guide", "lobby", "teams", "countdown", "gameplay", "leaderboard", "result", "honor", "break", "end", "standby"];
 export interface Team {
@@ -72,6 +70,9 @@ export interface ArenaStanding {
   connected?: boolean;
   status?: string;
   flags?: string[];
+  /** số lần mất kết nối trong trận + tổng thời gian mất (ms) */
+  drops?: number;
+  lostMs?: number;
   members?: number;
 }
 export interface ArenaLive {
@@ -131,6 +132,10 @@ export interface DisplayInfo {
   errors: number;
   stage: string;
   screenChanged: boolean;
+  /** rc.7: "full" = LED chạy cả game; "engine" = cửa sổ engine riêng; "mirror" = LED chỉ trình chiếu (chụp cửa sổ engine) */
+  view?: "full" | "engine" | "mirror";
+  mirror?: "" | "wait" | "ok" | "error";
+  mirrorFps?: number;
   at: number;
 }
 export interface ShowState {
@@ -169,7 +174,7 @@ export type Role = "admin" | "operator" | "referee" | "display";
 export type Net = "connecting" | "online" | "offline" | "denied";
 
 export function showUrl(): string {
-  return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${BASE_URL}show/ws`;
+  return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/show/ws`;
 }
 const rid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
 

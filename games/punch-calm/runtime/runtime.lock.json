@@ -1,0 +1,8 @@
+{
+  "v22.20.0/win-x64": {
+    "archive": "node-v22.20.0-win-x64.zip",
+    "archiveSha256": "bb819d6eb8f5bfda294bbc83a7e4ec6539da67c4233d54b0d655b9248b15e29d",
+    "binSha256": "fdddbf4581e046b8102815d56208d6a248950bb554570b81519a8a5dacfee95d",
+    "fetchedAt": "2026-12-01T07:41:58.023Z"
+  }
+}

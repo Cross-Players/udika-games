@@ -1,3 +1,4 @@
+import { maxDpr } from "../perf/runtime";
 /**
  * BỘ VẼ "PARTY 3D" — phong cách 3D stylized tươi sáng dùng chung cho mọi trò.
  * Mọi hình vẽ bằng Canvas 2D (gradient nhiều lớp, phản quang, ánh viền, bóng đổ mềm) — không ảnh, không thư viện.
@@ -733,7 +734,7 @@ export function printOn(c: C, text: string, cx: number, cy: number, boxW: number
   if (!text || boxW < 8 || boxH < 6) return;
   const weight = ink.weight ?? 900;
   const fit = fitText(c, text, boxW, boxH, weight, ink.maxPx ?? Math.max(10, boxH * 0.6), ink.minPx ?? 9, ink.maxLines ?? 3);
-  const dpr = Math.min(2, typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
+  const dpr = maxDpr();
   const sw = ink.strokeW ?? 1;
   const key = `${text}|${fit.px}|${fit.lines.length}|${ink.fill ?? "#fff"}|${ink.stroke}|${weight}|${Math.round(boxW)}|${dpr}|${sw}`;
   let cv = printCache.get(key);

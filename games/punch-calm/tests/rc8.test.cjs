@@ -1,0 +1,195 @@
+// v0.9.0-rc.8 — trình duyệt nhúng / chống sập / khôi phục camera (mã RC8-xx)
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const B = "../.test-build";
+const ROOT = path.join(__dirname, "..");
+
+const UA = {
+  zaloIOS: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Zalo iOS/24.11.1",
+  fbIOS: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/480.0.0.38.109;FBBV/650000000;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS;FBSV/17.6.1;FBSS/3;FBID/phone;FBLC/vi_VN;FBOP/5]",
+  messengerIOS: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/MessengerForiOS;FBAV/480.0.0.40.110;FBBV/650000001;FBDV/iPhone14,5;FBMD/iPhone;FBSN/iOS;FBSV/18.0;FBSS/3;FBID/phone;FBLC/vi_VN;FBOP/5]",
+  safariIOS: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+  zaloAndroid: "Mozilla/5.0 (Linux; Android 14; SM-A546E Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.6723.102 Mobile Safari/537.36 Zalo android/12110618 ZaloTheme/light ZaloLanguage/vi",
+  chromeWin: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+};
+const caps = (o = {}) => ({ secureContext: true, getUserMedia: true, videoFrameCallback: true, wasm: true, wasmSimd: true, webgl2: true, worker: true, storage: true, websocket: true, cores: 8, memoryGB: 8, dpr: 3, screen: "390x844", ...o });
+
+test("RC8-01: nhận biết môi trường — Zalo/Facebook/Messenger iOS là WebView; Safari thật thì không", () => {
+  const { detectEnv } = require(`${B}/env/capabilities.js`);
+  for (const k of ["zaloIOS", "fbIOS", "messengerIOS"]) {
+    const e = detectEnv(UA[k], 5);
+    assert.equal(e.ios, true, k);
+    assert.equal(e.iosWebView, true, k);
+    assert.ok(e.inApp, k);
+    assert.match(e.osVersion, /^iOS \d+\.\d+/, k);
+  }
+  const s = detectEnv(UA.safariIOS, 5);
+  assert.equal(s.iosWebView, false);
+  assert.equal(s.inApp, null);
+  const a = detectEnv(UA.zaloAndroid, 5);
+  assert.equal(a.android, true);
+  assert.equal(a.iosWebView, false);
+  assert.ok(a.inApp);
+  assert.equal(detectEnv(UA.chromeWin, 0).ios, false);
+});
+
+test("RC8-02: chọn cấu hình — WebView iOS khởi đầu SAFE + AI CPU (cùng mô hình); sập lặp lại hạ dần; ?perf ghi đè", () => {
+  const { chooseProfile } = require(`${B}/perf/profile.js`);
+  const { detectEnv } = require(`${B}/env/capabilities.js`);
+  const z = chooseProfile(detectEnv(UA.zaloIOS, 5), caps(), 0, undefined, null);
+  assert.equal(z.profile.name, "SAFE");
+  assert.equal(z.profile.delegate, "CPU");
+  assert.deepEqual(z.profile.cam, { w: 640, h: 480, fps: 30 });
+  assert.ok(z.profile.dprMax <= 1);
+  const s = chooseProfile(detectEnv(UA.safariIOS, 5), caps({ memoryGB: null, cores: 6 }), 0, undefined, null);
+  assert.equal(s.profile.name, "SAFE", "điện thoại không rõ RAM → SAFE");
+  assert.equal(s.profile.delegate, "auto");
+  const pc = detectEnv(UA.chromeWin, 0);
+  assert.equal(chooseProfile(pc, caps(), 0, undefined, null).profile.name, "HIGH");
+  assert.equal(chooseProfile(pc, caps(), 1, "GPU", null).profile.name, "SAFE");
+  assert.equal(chooseProfile(pc, caps(), 1, "GPU", null).profile.delegate, "auto", "máy tính sập 1 lần: SAFE, giữ GPU");
+  assert.equal(chooseProfile(pc, caps(), 2, "GPU", null).profile.delegate, "CPU");
+  assert.equal(chooseProfile(detectEnv(UA.safariIOS, 5), caps(), 1, "GPU", null).profile.delegate, "CPU");
+  assert.equal(chooseProfile(detectEnv(UA.zaloIOS, 5), caps(), 0, undefined, "high").profile.name, "HIGH");
+});
+
+test("RC8-03: PerformanceManager chỉ hạ khi kém KÉO DÀI, có thời gian nghỉ, không tăng lại", () => {
+  const { PerformanceManager, PROFILES } = require(`${B}/perf/profile.js`);
+  const changes = [];
+  const pm = new PerformanceManager(PROFILES.HIGH, (p, why) => changes.push([p.name, why]));
+  let t = 0;
+  for (let i = 0; i < 30; i++) pm.frame(60, (t += 60)); // ~1,8 s kém: chưa đủ 5 s
+  assert.equal(changes.length, 0);
+  for (let i = 0; i < 100; i++) pm.frame(60, (t += 60));
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0][0], "BALANCED");
+  for (let i = 0; i < 100; i++) pm.frame(60, (t += 60)); // còn trong 15 s nghỉ
+  assert.equal(changes.length, 1);
+  for (let i = 0; i < 300; i++) pm.frame(60, (t += 60));
+  assert.equal(changes[1][0], "SAFE");
+  for (let i = 0; i < 400; i++) pm.frame(60, (t += 60));
+  assert.equal(changes.length, 2, "SAFE là đáy");
+  const ok = new PerformanceManager(PROFILES.HIGH, () => assert.fail("không được hạ khi tốt"));
+  for (let i = 0; i < 300; i++) ok.frame(16, i * 16);
+});
+
+test("RC8-04: Diag phát hiện phiên trước bị đóng đột ngột ở giai đoạn nặng; đóng sạch thì không; log có giới hạn", () => {
+  const { Diag } = require(`${B}/diag/diag.js`);
+  const m = new Map();
+  const store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
+  const d1 = new Diag(store, "b1");
+  d1.phase("CAMERA_READY");
+  d1.phase("PLAYING", { game: "bag" });
+  d1.checkpoint({ score: 120 });
+  d1.flush();
+  const d2 = new Diag(store, "b1"); // trang bị giết khi đang chơi (không có pagehide)
+  assert.ok(d2.previous, "phải thấy phiên trước");
+  assert.equal(d2.previous.phase, "PLAYING");
+  assert.equal(d2.recoveryLevel(), 1);
+  assert.match(d2.export(), /previous_session_terminated/);
+  d2.markClean("pagehide");
+  const d3 = new Diag(store, "b1");
+  assert.equal(d3.previous, null, "đóng sạch → không coi là sập");
+  d3.clearCrashes();
+  assert.equal(d3.recoveryLevel(), 0);
+  for (let i = 0; i < 2000; i++) d3.event("x", { i, pad: "y".repeat(200) });
+  d3.flush();
+  assert.ok((m.get("pc.diag.log") ?? "").length <= 130_000, "log cục bộ có giới hạn dung lượng");
+  assert.doesNotMatch(d3.export(), /data:image|base64/, "không chứa hình ảnh");
+});
+
+/* ---------- P0 CAMERA RECOVERY CRASH ---------- */
+const sig = (o = {}) => ({ now: 10_000, visible: true, track: "live", mutedSince: -1, lastVideoFrameAt: 10_000, lastInferAt: 10_000, modelBusy: false, ...o });
+
+test("RC8-05: KHÔNG đánh đồng AI chậm / AI đang tải với camera mất hình (đúng tình huống ảnh lỗi: preview vẫn có hình)", () => {
+  const { classify, CAMERA_FAULT } = require(`${B}/input/cameraHealth.js`);
+  // camera vẫn ra khung, AI không xử lý xong khung nào 3 s → INFERENCE_SLOW, không phải lỗi camera
+  const s1 = classify(sig({ lastInferAt: 7_000 }));
+  assert.equal(s1, "INFERENCE_SLOW");
+  assert.equal(CAMERA_FAULT.has(s1), false);
+  // mô hình đang tải / đang chuyển CPU, camera vẫn có hình → AI_WARMUP
+  assert.equal(classify(sig({ modelBusy: true, lastInferAt: 0 })), "AI_WARMUP");
+  assert.equal(classify(sig()), "TRACKING");
+});
+
+test("RC8-06: lỗi camera chỉ xác định bằng tín hiệu CỦA CAMERA (track ended, mute kéo dài, video không tiến)", () => {
+  const { classify } = require(`${B}/input/cameraHealth.js`);
+  assert.equal(classify(sig({ track: "ended" })), "CAMERA_INTERRUPTED");
+  assert.equal(classify(sig({ mutedSince: 9_000 })), "INITIALIZING" === "x" ? "" : "TRACKING", "mute ngắn (1 s) chưa phải sự cố");
+  assert.equal(classify(sig({ mutedSince: 8_000 })), "CAMERA_INTERRUPTED");
+  assert.equal(classify(sig({ lastVideoFrameAt: 7_000 })), "FRAME_STALLED");
+  assert.equal(classify(sig({ lastVideoFrameAt: 3_000 })), "CAMERA_INTERRUPTED");
+  assert.equal(classify(sig({ track: "none" })), "INITIALIZING");
+});
+
+test("RC8-07: bộ khôi phục — có giãn cách, có giới hạn, không mở lại camera khi chỉ đứng hình ngắn hay khi AI đang tải", () => {
+  const { RecoveryPlanner, HEALTH } = require(`${B}/input/cameraHealth.js`);
+  const p = new RecoveryPlanner();
+  const at = (now, busy = false) => ({ now, visible: true, modelBusy: busy });
+  // đứng hình ngắn: chỉ play() lại, tối đa MAX_PLAYS, có giãn cách
+  assert.equal(p.decide("FRAME_STALLED", at(0)).kind, "play");
+  assert.equal(p.decide("FRAME_STALLED", at(500)).kind, "none", "chưa hết giãn cách");
+  assert.equal(p.decide("FRAME_STALLED", at(2000)).kind, "play");
+  assert.equal(p.decide("FRAME_STALLED", at(5000)).kind, "none", "không thử vô hạn");
+  // camera bị ngắt thật nhưng mô hình AI đang tải → KHÔNG getUserMedia cùng lúc
+  const q = new RecoveryPlanner();
+  assert.notEqual(q.decide("CAMERA_INTERRUPTED", at(0, true)).kind, "reopen");
+  // không lỗi camera → không làm gì
+  for (const s of ["INFERENCE_SLOW", "AI_WARMUP", "TRACKING", "NO_HAND_DETECTED", "LOW_CONFIDENCE"])
+    assert.equal(new RecoveryPlanner().decide(s, at(0)).kind, "none", s);
+  // trang ẩn → không làm gì
+  assert.equal(new RecoveryPlanner().decide("CAMERA_INTERRUPTED", { now: 0, visible: false, modelBusy: false }).kind, "none");
+  // ngắt thật: mở lại tối đa MAX_REOPENS lần, cách nhau tăng dần, rồi FAIL (không lặp vô hạn)
+  const r = new RecoveryPlanner();
+  const times = [];
+  for (let t = 0; t < 60_000; t += 250) {
+    const a = r.decide("CAMERA_INTERRUPTED", at(t));
+    if (a.kind === "reopen") times.push(t);
+    if (a.kind === "fail") break;
+  }
+  assert.equal(times.length, HEALTH.MAX_REOPENS);
+  for (let i = 1; i < times.length; i++) assert.ok(times[i] - times[i - 1] >= HEALTH.BACKOFF_MS[i - 1], "giãn cách");
+  assert.equal(r.failed, true);
+  assert.equal(r.decide("CAMERA_INTERRUPTED", at(70_000)).kind, "none", "đã FAIL: chờ người dùng bấm Kết nối lại");
+  r.manual();
+  assert.equal(r.decide("CAMERA_INTERRUPTED", at(70_000)).kind, "reopen", "nút Kết nối lại cho một vòng mới");
+});
+
+test("RC8-08: mã nguồn — một khoá khôi phục, token phiên stream, giải phóng stream cũ trước khi mở mới, không reload, không cộng điểm khi chưa ổn", () => {
+  const src = fs.readFileSync(path.join(ROOT, "src/input/cameraInput.ts"), "utf8");
+  assert.match(src, /this\.reviving \?\?= /, "khoá khôi phục duy nhất");
+  assert.match(src, /token !== this\.streamToken/, "bỏ kết quả / sự kiện của phiên stream cũ");
+  const revive = src.slice(src.indexOf("revive(reason: string"), src.indexOf("reconnect(): Promise"));
+  assert.ok(revive.indexOf("stopCamera(this.stream)") < revive.indexOf("await this.openStream()"), "giải phóng stream cũ trước");
+  assert.doesNotMatch(src, /location\.reload/);
+  assert.doesNotMatch(src, /STALL_MS|checkStall/, "watchdog cũ (dựa trên khung AI) đã bỏ");
+  assert.match(src, /const blocked = this\.block !== null \|\| this\.health !== "ok"/, "không phát cú đấm khi camera/AI chưa ổn");
+  assert.match(src, /if \(fresh\) this\.lastVideoFrameAt/, "khung camera ghi nhận độc lập với AI");
+  const game = fs.readFileSync(path.join(ROOT, "src/game/Game.ts"), "utf8");
+  assert.match(game, /setBlocker\("ai", true\)/);
+  const main = fs.readFileSync(path.join(ROOT, "src/main.ts"), "utf8");
+  assert.match(main, /label: t\("cam\.reconnect"\), run: \(\) => void c\.reconnect\(\)/, "nút kết nối lại ngay trong trò chơi");
+});
+
+test("RC8-09: đường dẫn tương đối — chạy được dưới /punch-calm/ (không còn tham chiếu tuyệt đối tới tài nguyên)", () => {
+  const files = ["src/audio/voice.ts", "src/pwa/pwa.ts", "public/sw.js", "public/manifest.webmanifest", "index.html"].filter((f) => fs.existsSync(path.join(ROOT, f)));
+  for (const f of files) {
+    const s = fs.readFileSync(path.join(ROOT, f), "utf8");
+    assert.doesNotMatch(s, /["'(]\/(assets|img|audio|mediapipe|icons|fonts)\//, f);
+  }
+  const sw = fs.readFileSync(path.join(ROOT, "public/sw.js"), "utf8");
+  assert.match(sw, /SCOPE|registration\.scope/);
+});
+
+test("RC8-10: video vừa ngừng (khung cũ > 1 s) không bị báo nhầm thành AI chậm", () => {
+  const { classify } = require(`${B}/input/cameraHealth.js`);
+  assert.equal(classify(sig({ lastInferAt: 7_500, lastVideoFrameAt: 8_200 })), "TRACKING", "chờ phép đo camera");
+  assert.equal(classify(sig({ lastInferAt: 7_500, lastVideoFrameAt: 9_500 })), "INFERENCE_SLOW");
+});
+
+test("RC8-11: đang chạy mà mất stream (mở lại thất bại) vẫn là lỗi camera — không rơi về INITIALIZING", () => {
+  const src = fs.readFileSync(path.join(ROOT, "src/input/cameraInput.ts"), "utf8");
+  assert.match(src, /track: \(!tr \? \(this\.reviving \? "none" : "ended"\)/);
+});

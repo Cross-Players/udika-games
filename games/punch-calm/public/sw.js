@@ -11,9 +11,12 @@
  * - Dữ liệu người dùng (sự kiện, ảnh, kết quả) nằm trong IndexedDB — service worker không đụng tới,
  *   nên cài đặt / cập nhật không làm mất dữ liệu.
  */
-const BASE = self.__BASE || "/";
 const VERSION = self.__VERSION || "dev";
-const PRECACHE = self.__PRECACHE || [];
+// rc.8: chạy được ở gốc tên miền ("/") hoặc thư mục con ("/punch-calm/") — mọi đường dẫn tính theo phạm vi của SW
+const SCOPE = new URL(self.registration ? self.registration.scope : "./", self.location.href);
+const BASE = SCOPE.pathname; // VD "/" hoặc "/punch-calm/"
+const abs = (p) => new URL(String(p).replace(/^\/+/, ""), SCOPE).href;
+const PRECACHE = (self.__PRECACHE || []).map(abs);
 const CACHE = `punchcalm-app-${VERSION}`;
 const RUNTIME = "punchcalm-runtime";
 
@@ -88,17 +91,8 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  // Chỉ can thiệp các đường dẫn nằm trong phạm vi của Punch Calm (không đụng game khác cùng domain)
-  if (url.origin === location.origin && !url.pathname.startsWith(BASE)) return;
-  // Arena / Show / API: dữ liệu trực tiếp — KHÔNG bao giờ lấy từ bộ nhớ đệm
-  if (
-    url.origin === location.origin &&
-    (url.pathname.startsWith(`${BASE}arena/`) ||
-      url.pathname.startsWith(`${BASE}show/`) ||
-      url.pathname.startsWith(`${BASE}api/`))
-  ) {
-    return;
-  }
+  // Arena: dữ liệu trực tiếp (bảng xếp hạng, CSV) — KHÔNG bao giờ lấy từ bộ nhớ đệm
+  if (url.origin === location.origin && (url.pathname.startsWith("/arena/") || url.pathname.startsWith("/show/") || url.pathname.startsWith(BASE + "arena/") || url.pathname.startsWith(BASE + "show/"))) return;
   // Trang chính: luôn trả bản đã lưu (mở offline không bị trang trắng); online thì vẫn là bản của phiên bản này
   if (req.mode === "navigate" && url.origin === location.origin) {
     event.respondWith(
@@ -106,7 +100,7 @@ self.addEventListener("fetch", (event) => {
         const cache = await caches.open(CACHE);
         // mỗi trang HTML trả đúng bản của nó (trước đây admin.html / led.html bị trả nhầm index.html khi offline)
         const own = ["feedback.html", "admin.html", "led.html", "control.html", "display.html", "referee.html"].find((f) => url.pathname.endsWith("/" + f) || url.pathname.endsWith("/" + f.replace(".html", "")));
-        const page = own ? `${BASE}${own}` : `${BASE}index.html`;
+        const page = abs(own ? own : "index.html");
         const hit = await cache.match(page);
         if (hit) return hit;
         try {
@@ -125,7 +119,7 @@ self.addEventListener("fetch", (event) => {
     // tài nguyên của game: bộ cache phiên bản trước, mạng sau
     event.respondWith(
       (async () => {
-        const hit = await caches.match(req, { ignoreSearch: url.pathname.startsWith(`${BASE}assets/`) });
+        const hit = await caches.match(req, { ignoreSearch: url.pathname.startsWith(BASE + "assets/") });
         if (hit) return hit;
         const res = await fetch(req);
         if (res.ok && res.type === "basic") {

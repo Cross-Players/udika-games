@@ -1,3 +1,4 @@
+import { currentProfile, maxDpr } from "../perf/runtime";
 import { liveScene, paintScene } from "../modes/scenes";
 import { GAME_TONE } from "../ui/tokens";
 import { UI_FONT } from "../ui/fonts";
@@ -11,7 +12,6 @@ import type { BoxRect, EnemyProfile, HandPoint } from "../types";
 import { CLOWN_SPRITES, FACE_IN_HEAD } from "../config";
 import type { CharacterSet } from "../character/runtime";
 import { defaultTheme, fitContain, placeBackground, resolveIdle, type Theme } from "../theme/theme";
-import { IS_IOS, MAX_DPR, allowShadow } from "./quality";
 
 interface Mark {
   x: number;
@@ -106,9 +106,9 @@ export class Renderer {
   }
 
   resize(w: number, h: number): void {
-    // Giới hạn số điểm ảnh vẽ: trên iPhone/iPad trần 1,6M px & DPR 1.35 để giảm ~50% RAM Canvas (tránh Jetsam).
-    const maxPx = IS_IOS ? 1_600_000 : 3_500_000;
-    const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, MAX_DPR, Math.sqrt(maxPx / Math.max(1, w * h))));
+    // Giới hạn số điểm ảnh vẽ theo hồ sơ hiệu năng (SAFE 1,2 tr · BALANCED 2,4 tr · HIGH 3,5 tr) và DPR tối đa của hồ sơ:
+    // điện thoại DPR 3 hay TV 4K không phải vẽ đủ độ phân giải vật lý. Chỉ ảnh hưởng độ nét, không đổi vùng va chạm.
+    const dpr = Math.max(0.75, Math.min(maxDpr(), Math.sqrt(currentProfile().maxPixels / Math.max(1, w * h))));
     this.w = w;
     this.h = h;
     this.canvas.width = Math.round(w * dpr);
@@ -698,7 +698,7 @@ export class Renderer {
     const bulbR = Math.max(1.8, b.w * 0.022);
     ctx.save();
     ctx.shadowColor = "#fef08a";
-    ctx.shadowBlur = allowShadow() ? bulbR * 3 : 0;
+    ctx.shadowBlur = bulbR * 3;
     ctx.fillStyle = "#fef9c3";
     for (let k = 0; k < bulbs; k++) {
       const bx = rimX + rimW * (0.09 + (0.82 * k) / (bulbs - 1));
@@ -800,7 +800,7 @@ export class Renderer {
     ctx.save();
     ctx.translate(x, y);
     ctx.shadowColor = "rgba(0,0,0,0.35)";
-    ctx.shadowBlur = allowShadow() ? r * 0.4 : 0;
+    ctx.shadowBlur = r * 0.4;
     ctx.shadowOffsetY = r * 0.12;
     starPath(ctx, r);
     const g = ctx.createLinearGradient(0, -r, 0, r);
@@ -1161,7 +1161,7 @@ export class Renderer {
       ctx.translate(Math.cos(a) * rx, cy + depth * ry);
       ctx.rotate(spin * 1.5 + k);
       ctx.shadowColor = "rgba(253,224,71,0.9)";
-      ctx.shadowBlur = allowShadow() ? size * 0.8 : 0;
+      ctx.shadowBlur = size * 0.8;
       starPath(ctx, size);
       ctx.lineWidth = Math.max(2, size * 0.28);
       ctx.strokeStyle = "#fff";

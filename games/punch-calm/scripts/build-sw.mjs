@@ -6,24 +6,6 @@ import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from "
 import { join, relative, resolve, sep } from "node:path";
 
 const dir = resolve(process.argv[2] ?? "dist");
-const rawBase = process.env.VITE_BASE || "/";
-const base = (rawBase.startsWith("/") ? rawBase : `/${rawBase}`).replace(/\/+$/, "") + "/";
-if (base !== "/") {
-  const mfPath = join(dir, "manifest.webmanifest");
-  if (existsSync(mfPath)) {
-    const mf = JSON.parse(readFileSync(mfPath, "utf8"));
-    mf.id = `${base}?app=punch-calm`;
-    mf.start_url = `${base}?source=pwa`;
-    mf.scope = base;
-    if (Array.isArray(mf.icons)) {
-      mf.icons = mf.icons.map((ic) => ({
-        ...ic,
-        src: typeof ic.src === "string" && ic.src.startsWith("/") ? `${base}${ic.src.replace(/^\/+/, "")}` : ic.src,
-      }));
-    }
-    writeFileSync(mfPath, JSON.stringify(mf, null, 2) + "\n");
-  }
-}
 const SKIP = [/^sw\.js$/, /^_headers$/, /^_redirects$/, /\.map$/, /^og\.png$/, /(^|\/)\./];
 const files = [];
 (function walk(d) {
@@ -63,11 +45,9 @@ if (!existsSync(swPath)) {
   console.error("✗ Không thấy sw.js trong thư mục build");
   process.exit(1);
 }
-const body = readFileSync(swPath, "utf8")
-  .replace(/^self\.__BASE=.*\n/m, "")
-  .replace(/^self\.__VERSION=.*\n/m, "")
-  .replace(/^self\.__PRECACHE=.*\n/m, "");
-const urls = files.map((f) => base + f);
-writeFileSync(swPath, `self.__BASE=${JSON.stringify(base)};\nself.__VERSION=${JSON.stringify(version)};\nself.__PRECACHE=${JSON.stringify(urls)};\n` + body);
-writeFileSync(join(dir, "offline-manifest.json"), JSON.stringify({ base, version, files: urls, bytes }, null, 1));
+const body = readFileSync(swPath, "utf8").replace(/^self\.__VERSION=.*\n/m, "").replace(/^self\.__PRECACHE=.*\n/m, "");
+// rc.8: đường dẫn TƯƠNG ĐỐI (SW tự ghép với phạm vi) → bản build chạy được ở "/" và ở thư mục con "/punch-calm/"
+const urls = files.map((f) => f);
+writeFileSync(swPath, `self.__VERSION=${JSON.stringify(version)};\nself.__PRECACHE=${JSON.stringify(urls)};\n` + body);
+writeFileSync(join(dir, "offline-manifest.json"), JSON.stringify({ version, files: urls, bytes }, null, 1));
 console.log(`✓ Service worker ${version}: ${urls.length} file, ${(bytes / 1048576).toFixed(1)} MB (${models.length} mô hình AI)`);

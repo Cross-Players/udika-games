@@ -1,18 +1,13 @@
+import "../net/installGuard";
 import { FilesetResolver, HandLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { breadcrumb } from "../telemetry/errorLog";
 import { poseFist, poseToBody } from "./fistMath";
 import type { Body } from "./playerLock";
-import { assetUrl } from "../baseUrl";
 
-const LOCAL_WASM = assetUrl("mediapipe/wasm");
-const LOCAL_MODEL = assetUrl("mediapipe/hand_landmarker.task");
-const LOCAL_POSE = assetUrl("mediapipe/pose_landmarker_lite.task");
-// Safari (macOS/iOS) & iOS WebKit hay bị crash tiến trình tab khi chạy MediaPipe WebGL2 GPU delegate
-// cùng video camera 1–2 giây → ưu tiên CPU delegate ổn định trên Safari/iOS.
-const IS_WEBKIT_SAFARI =
-  typeof navigator !== "undefined" &&
-  (/iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (/Safari/i.test(navigator.userAgent) && !/Chrome|Chromium|Edg|OPR|Firefox|Android/i.test(navigator.userAgent)));
+// rc.8: đường dẫn TƯƠNG ĐỐI theo trang → chạy được ở "/" (offline, LED) và ở thư mục con "/punch-calm/" (web production)
+const LOCAL_WASM = new URL("mediapipe/wasm", document.baseURI).href.replace(/\/$/, "");
+const LOCAL_MODEL = new URL("mediapipe/hand_landmarker.task", document.baseURI).href;
+const LOCAL_POSE = new URL("mediapipe/pose_landmarker_lite.task", document.baseURI).href;
 // Bản sự kiện offline: các địa chỉ CDN bị thay bằng chuỗi rỗng NGAY KHI BUILD (Vite thay import.meta.env, minify gập
 // biểu thức) → gói sự kiện không chứa URL Internet nào (scripts/audit-offline.mjs kiểm tra lại sau build).
 const OFFLINE_ONLY = import.meta.env.VITE_EVENT_BUILD === "1";
@@ -100,7 +95,7 @@ async function build(wasm: string, model: string, delegate: "GPU" | "CPU"): Prom
 
 /** Thử lần lượt nguồn (tự host → CDN nếu không phải bản sự kiện) × GPU → CPU */
 async function tryAll<T>(name: string, local: string, cdn: string, cpuOnly: boolean, make: (wasm: string, model: string, d: "GPU" | "CPU") => Promise<T>): Promise<{ v: T; d: "GPU" | "CPU"; src: "local" | "cdn" }> {
-  const delegates: ("GPU" | "CPU")[] = cpuOnly || IS_WEBKIT_SAFARI ? ["CPU"] : ["GPU", "CPU"];
+  const delegates: ("GPU" | "CPU")[] = cpuOnly ? ["CPU"] : ["GPU", "CPU"];
   const sources: { name: "local" | "cdn"; wasm: string; model: string }[] = [{ name: "local", wasm: LOCAL_WASM, model: local }];
   if (!EVENT_BUILD) sources.push({ name: "cdn", wasm: CDN_WASM, model: cdn });
   let lastErr: unknown = null;
@@ -142,8 +137,9 @@ export class PoseTracker implements FistTracker {
       return PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: model, delegate: d },
         runningMode: "VIDEO",
-        // nhận tới 3 người trên desktop; trên Safari/iOS giới hạn 1 người để tránh tốn RAM/CPU gây sập tab.
-        numPoses: IS_WEBKIT_SAFARI ? 1 : 3,
+        // nhận tới 3 người: để biết có người khác trong vùng chơi / chồng hình với người chơi (không đoán khi mơ hồ).
+        // Người chơi được chọn bằng PlayerLock (vùng chơi + liên tục quỹ đạo), không phải "người nổi bật nhất".
+        numPoses: 3,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
@@ -195,7 +191,7 @@ export class HandTracker implements FistTracker {
 
   /** cpuOnly: dùng khi GPU lỗi giữa chừng (VD: mất WebGL context trên điện thoại) */
   static async create(cpuOnly = false): Promise<HandTracker> {
-    const delegates: ("GPU" | "CPU")[] = cpuOnly || IS_WEBKIT_SAFARI ? ["CPU"] : ["GPU", "CPU"];
+    const delegates: ("GPU" | "CPU")[] = cpuOnly ? ["CPU"] : ["GPU", "CPU"];
     const sources: { name: "local" | "cdn"; wasm: string; model: string }[] = [
       { name: "local", wasm: LOCAL_WASM, model: LOCAL_MODEL },
     ];

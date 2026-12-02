@@ -1,3 +1,4 @@
+import "../net/installGuard";
 /**
  * BÀN ĐIỀU KHIỂN (Show Control) — chạy trên laptop của kỹ thuật viên. PREVIEW | PROGRAM | TAKE.
  * Mọi thay đổi ở đây chỉ sửa PREVIEW (bản nháp trên máy chủ); LED chỉ đổi khi bấm TAKE (máy chủ kiểm revision).
@@ -6,7 +7,6 @@
  */
 import { ShowClient, SCENE_LIST, type Ack, type Params, type Role, type Scene, type ShowState } from "./client";
 import { GAME_NAME, renderScene } from "./scenes";
-import { assetUrl, BASE_URL } from "../baseUrl";
 
 const SCENE_LABEL: Record<Scene, string> = {
   welcome: "Chào mừng",
@@ -77,7 +77,7 @@ async function login(): Promise<void> {
   let pin = "";
   let role: Role = "operator";
   try {
-    const r = await fetch(assetUrl("show/api/local-pins"), { cache: "no-store" });
+    const r = await fetch("/show/api/local-pins", { cache: "no-store" });
     if (r.ok) pin = (await r.json()).operator ?? ""; // chính máy chủ: tự điền mã (thiết bị khác trong LAN phải nhập)
   } catch {
     /* bỏ qua */
@@ -233,7 +233,7 @@ function buildUi(): void {
       h("button", { id: "btn-claim", class: "btn sm", text: "Nhận quyền điều khiển", onclick: () => void run(st?.lease && client.role === "admin" ? "takeover" : "claim", {}, "Đã nhận quyền điều khiển") }),
       h("span", { id: "leds", class: "leds" }),
       h("a", { class: "btn sm ghost", href: "/", target: "_blank", rel: "noopener", text: "Chơi một màn hình ↗" }),
-      h("a", { class: "btn sm ghost", href: assetUrl("referee"), target: "_blank", rel: "noopener", text: "Trọng tài ↗" }),
+      h("a", { class: "btn sm ghost", href: "/referee", target: "_blank", rel: "noopener", text: "Trọng tài ↗" }),
     ),
     // THANH THAO TÁC CHÍNH — luôn nằm ngay dưới tiêu đề, không bị cuộn mất (laptop 1366×768)
     h(
@@ -304,7 +304,7 @@ async function take(): Promise<void> {
 // ------------------------------------------------------------------ vẽ lại
 function aspectCss(): string {
   const l = st?.layout;
-  const d = st?.displays?.[0]?.info;
+  const d = (st?.displays ?? []).find((x) => x.info?.view !== "engine")?.info;
   if (!l || l.aspect === "auto") return d && d.w && d.h ? `${d.w} / ${d.h}` : "16 / 9";
   if (l.aspect === "custom") return `${l.custom.w} / ${l.custom.h}`;
   return l.aspect.replace(":", " / ");
@@ -318,7 +318,7 @@ function renderPreview(): void {
   previewSig = sig;
   setSafe(el);
   // PREVIEW: im lặng, video dừng, không có dữ liệu đi ra ngoài máy này
-  previewUp = renderScene(ensureInner(el), { scene: local.scene, p: local.p, takenAt: client.serverNow() }, st.live, { preview: true, serverNow: () => client.serverNow(), joinBase: `${location.origin}${BASE_URL}`, stageHole: false });
+  previewUp = renderScene(ensureInner(el), { scene: local.scene, p: local.p, takenAt: client.serverNow() }, st.live, { preview: true, serverNow: () => client.serverNow(), joinBase: `${location.origin}/`, stageHole: false });
   $("#pv-info").textContent = `${SCENE_LABEL[local.scene]}${dirty ? " · đang lưu…" : ""}`;
 }
 function setSafe(el: HTMLElement): void {
@@ -340,7 +340,7 @@ function renderProgram(): void {
   if (sig !== programSig) {
     programSig = sig;
     setSafe(el);
-    programUp = renderScene(ensureInner(el), pr, st.live, { preview: false, muted: true, serverNow: () => client.serverNow(), joinBase: `${location.origin}${BASE_URL}`, stageHole: false });
+    programUp = renderScene(ensureInner(el), pr, st.live, { preview: false, muted: true, serverNow: () => client.serverNow(), joinBase: `${location.origin}/`, stageHole: false });
   }
   const over = $<HTMLDivElement>("#pg-over");
   const thumb = st.displays?.find((d) => d.thumb)?.thumb;
@@ -392,10 +392,14 @@ function refresh(): void {
 }
 
 function renderLeds(): void {
-  const ds = st!.displays ?? [];
+  const all = st!.displays ?? [];
+  const eng = all.filter((d) => d.info?.view === "engine");
+  const ds = all.filter((d) => d.info?.view !== "engine");
   const box = $("#leds");
-  if (!ds.length) return void box.replaceChildren(h("span", { class: "chip bad", text: "⚠ CHƯA CÓ MÀN LED KẾT NỐI" }));
+  const engChips = eng.map((d) => h("span", { class: "chip ok", title: "Cửa sổ ENGINE riêng: chạy game + camera; LED chỉ trình chiếu", text: `ENGINE ${d.info ? `${d.info.fps} fps` : ""} · OK` }));
+  if (!ds.length) return void box.replaceChildren(h("span", { class: "chip bad", text: "⚠ CHƯA CÓ MÀN LED KẾT NỐI" }), ...engChips);
   box.replaceChildren(
+    ...engChips,
     ...ds.map((d) => {
       const i = d.info;
       const warn: string[] = [];
@@ -407,8 +411,9 @@ function renderLeds(): void {
         if (i.screenChanged) warn.push("ĐỔI MÀN HÌNH/ĐỘ PHÂN GIẢI — kiểm tra LED");
         if (i.errors) warn.push(`${i.errors} lỗi`);
         if (i.programRev !== st!.program.rev) warn.push("chưa nhận bản mới");
+        if (i.view === "mirror" && i.mirror !== "ok") warn.push(i.mirror === "wait" ? "đang chờ chọn cửa sổ ENGINE" : "MẤT HÌNH ENGINE");
       }
-      return h("span", { class: `chip ${warn.length ? "warn" : "ok"}`, title: warn.join(" · "), text: `LED ${i ? `${i.w}×${i.h} · ${i.fps} fps` : ""}${warn.length ? ` · ${warn[0]}` : " · OK"}` });
+      return h("span", { class: `chip ${warn.length ? "warn" : "ok"}`, title: warn.join(" · "), text: `LED${i?.view === "mirror" ? " (trình chiếu)" : ""} ${i ? `${i.w}×${i.h} · ${i.fps} fps${i.view === "mirror" ? ` · hình game ${i.mirrorFps ?? 0} fps` : ""}` : ""}${warn.length ? ` · ${warn[0]}` : " · OK"}` });
     }),
   );
 }
@@ -551,14 +556,20 @@ function renderAlerts(): void {
   const out: [string, string][] = [];
   const so = st.live.solo;
   const R = st.soloResume;
-  const ds = st.displays ?? [];
-  if (!ds.length) out.push(["bad", "LED chưa kết nối — bấm 'Mở / mở lại LED'." + (R ? " Ván SOLO đang được GIỮ, sẽ khôi phục khi mở lại." : "")]);
+  const all = st.displays ?? [];
+  const eng = all.filter((d) => d.info?.view === "engine");
+  const ds = all.filter((d) => d.info?.view !== "engine");
+  const mirrors = ds.filter((d) => d.info?.view === "mirror");
+  if (mirrors.length && !eng.length) out.push(["bad", "LED đang ở chế độ TRÌNH CHIẾU nhưng cửa sổ ENGINE chưa chạy — không có hình game. Mở 'START PUNCH CALM - ENGINE RIENG.bat' hoặc mở LED thường."]);
+  for (const d of mirrors) if (eng.length && d.info?.mirror === "error") out.push(["bad", "LED mất hình cửa sổ ENGINE (chia sẻ bị dừng) — LED tự thử lại; ván vẫn chạy trên ENGINE."]);
+  if (!ds.length) out.push(["bad", "LED chưa kết nối — bấm 'Mở / mở lại LED'." + (eng.length ? " Ván SOLO vẫn chạy bình thường trên cửa sổ ENGINE (camera không bị gián đoạn)." : R ? " Ván SOLO đang được GIỮ, sẽ khôi phục khi mở lại." : "")]);
   if (R) out.push(["bad", `Ván SOLO bị gián đoạn do LED: ĐÃ GIỮ ${R.score} điểm, còn ${Math.ceil(R.timeLeftMs / 1000)} s (${R.name || "—"}). ${ds.length ? (so?.state === "resume_ready" ? "Đã khôi phục trên LED — bấm RESUME để chơi tiếp." : "Đang khôi phục… (TAKE lại Gameplay SOLO nếu LED đang ở cảnh khác)") : "Mở lại LED để khôi phục."} Huỷ ván = bỏ; KẾT THÚC = chốt điểm đã có.`]);
   if (so?.state === "recovering") out.push(["bad", "MẤT NHẬN DIỆN (camera / người chơi) — ván đã tự tạm dừng an toàn, đồng hồ và điểm giữ nguyên. Kiểm tra camera, người chơi vào lại vùng chơi."]);
   if (so?.camera === "error") out.push(["bad", "Camera trên máy LED lỗi — kiểm tra cắm camera / quyền camera, bấm 'Bật lại camera'."]);
   for (const d of ds) {
     const i = d.info;
     if (!i) continue;
+    if (i.view === "mirror" && i.mirror === "wait") out.push(["warn", "LED đang chờ chọn cửa sổ 'PUNCH CALM ENGINE' để trình chiếu — chọn trong bảng chia sẻ của trình duyệt (chỉ một lần)."]);
     if (i.screenChanged) out.push(["warn", "LED đổi màn hình / độ phân giải (rút–cắm HDMI?) — kiểm tra LED; trận không bị dừng."]);
     if (!i.fullscreen) out.push(["warn", "LED chưa toàn màn hình — bấm 1 lần lên cửa sổ LED."]);
     if (!i.audioReady && !st.audio.muted && st.audio.output === "display") out.push(["warn", "Âm thanh LED chưa kích hoạt — bấm 1 lần lên cửa sổ LED."]);
@@ -587,7 +598,9 @@ async function findScreens(): Promise<void> {
 function openLed(i: number | null, manual?: { left: number; top: number; width: number; height: number }): void {
   const sc = manual ?? (i !== null ? screens[i] : null);
   const feat = sc ? `popup,left=${sc.left},top=${sc.top},width=${sc.width},height=${sc.height}` : "popup,width=1280,height=720";
-  const w = window.open(assetUrl("display.html"), "punchcalm-led", feat);
+  // có cửa sổ ENGINE riêng → LED chỉ trình chiếu (chụp engine); không có → LED chạy cả game như rc.6
+  const engineOn = (st?.displays ?? []).some((d) => d.info?.view === "engine");
+  const w = window.open(engineOn ? "/display.html?view=mirror" : "/display.html", "punchcalm-led", feat);
   if (!w) toast("Trình duyệt chặn cửa sổ bật lên — cho phép popup cho trang này.", "err");
   else toast("Đã mở LED. Bấm 1 lần lên cửa sổ LED để toàn màn hình + bật âm thanh.", "info");
 }
@@ -687,7 +700,7 @@ function renderLayout(): void {
 // ------------------------------------------------------------------ media
 async function loadMedia(): Promise<void> {
   try {
-    const r = await fetch(assetUrl("show/api/media"), { headers: { Authorization: `Pin ${pinOf()}` }, cache: "no-store" });
+    const r = await fetch("/show/api/media", { headers: { Authorization: `Pin ${pinOf()}` }, cache: "no-store" });
     if (r.ok) mediaList = (await r.json()).media;
   } catch {
     /* bỏ qua */
@@ -700,7 +713,7 @@ async function loadMedia(): Promise<void> {
     accept: "image/png,image/jpeg,image/webp,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,audio/wav",
     onchange: async (e: Event) => {
       for (const f of Array.from((e.target as HTMLInputElement).files ?? [])) {
-        const r = await fetch(assetUrl("show/api/media"), { method: "POST", headers: { Authorization: `Pin ${pinOf()}` }, body: f }).catch(() => null);
+        const r = await fetch("/show/api/media", { method: "POST", headers: { Authorization: `Pin ${pinOf()}` }, body: f }).catch(() => null);
         const j = r ? await r.json().catch(() => ({})) : {};
         if (r?.ok) toast(`Đã thêm ${f.name}`, "ok");
         else toast(`${f.name}: ${j.error ?? "không tải lên được"}`, "err");
@@ -711,7 +724,7 @@ async function loadMedia(): Promise<void> {
   $("#media").replaceChildren(
     h("p", { class: "hint", text: "Tệp được lưu trong thư mục data/media của máy chủ (offline). Chỉ dùng hình ảnh có quyền sử dụng." }),
     up,
-    h("div", { class: "mlist" }, ...mediaList.map((m) => h("figure", {}, m.kind === "image" ? h("img", { src: assetUrl(`show/media/${m.id}`), alt: "" }) : h("span", { text: m.kind === "video" ? "🎬" : "🎵" }), h("figcaption", { text: `${m.id.slice(0, 8)}… · ${Math.round(m.size / 1024)} KB` })))),
+    h("div", { class: "mlist" }, ...mediaList.map((m) => h("figure", {}, m.kind === "image" ? h("img", { src: `/show/media/${m.id}`, alt: "" }) : h("span", { text: m.kind === "video" ? "🎬" : "🎵" }), h("figcaption", { text: `${m.id.slice(0, 8)}… · ${Math.round(m.size / 1024)} KB` })))),
   );
 }
 // PIN dùng cho tải media (header Authorization — không đưa lên URL)

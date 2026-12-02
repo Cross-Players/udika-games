@@ -138,6 +138,12 @@ const L = {
     flag_disconnected: "mất kết nối",
     flag_bad_score: "dữ liệu điểm sai",
     flag_camera_blocked: "camera gián đoạn",
+    flag_early_finish: "hoàn thành sớm",
+    flag_hit_rate: "số cú/giây bất thường",
+    flag_pts_per_hit: "điểm/cú bất thường",
+    flag_combo_gt_hits: "combo > số cú",
+    flag_score_drop: "điểm giảm",
+    flag_hits_decreased: "số cú giảm",
     camFail: "Chưa bật được camera",
     httpsNeeded: "Trình duyệt chỉ cho bật camera trên HTTPS (hoặc localhost). Hãy mở bằng địa chỉ https:// của máy chủ.",
     noServer: "Không kết nối được máy chủ điều phối. Kiểm tra máy chủ Arena đã chạy và địa chỉ đúng.",
@@ -247,6 +253,12 @@ L.en = {
   flag_disconnected: "disconnected",
   flag_bad_score: "invalid score data",
   flag_camera_blocked: "camera interrupted",
+  flag_early_finish: "finished early",
+  flag_hit_rate: "unusual hits per second",
+  flag_pts_per_hit: "unusual points per hit",
+  flag_combo_gt_hits: "combo > hits",
+  flag_score_drop: "score decreased",
+  flag_hits_decreased: "hit count decreased",
   camFail: "Camera could not start",
   httpsNeeded: "Browsers only allow the camera on HTTPS (or localhost). Open the server's https:// address.",
   noServer: "Cannot reach the coordination server. Check that the Arena server is running and the address is right.",
@@ -977,7 +989,8 @@ export class Arena {
     const myId = c.you?.id;
     const s = r.match?.settings ?? r.settings;
     const status = (p: Standing) => (p.status === "ok" ? "" : tx(p.status as "forfeit"));
-    const flags = (p: Standing) => (p.flags ?? []).map((f) => tx(`flag_${f}` as keyof (typeof L)["vi"]) ?? f).join(", ");
+    const flags = (p: Standing) =>
+      (p.flags ?? []).map((f) => (f === "disconnected" && p.drops ? `${tx("flag_disconnected")} ×${p.drops} (~${Math.round((p.lostMs ?? 0) / 1000)}s)` : tx(`flag_${f}` as keyof (typeof L)["vi"]) ?? f)).join(", ");
     const pRow = (p: Standing) =>
       h(
         "li",

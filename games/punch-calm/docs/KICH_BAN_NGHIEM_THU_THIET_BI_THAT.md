@@ -1,4 +1,4 @@
-# PUNCH CALM 0.9.0-rc.6 – KỊCH BẢN NGHIỆM THU THIẾT BỊ THẬT
+# PUNCH CALM 0.9.0-rc.7 – KỊCH BẢN NGHIỆM THU THIẾT BỊ THẬT
 
 > Những mục dưới đây **không thể kiểm thử trong môi trường phát triển**: không có camera, HDMI, router, điện thoại, Internet để tải runtime/mô hình, và không thể chạy 8 giờ.
 > Trong báo cáo rc.6 chúng được ghi **BLOCKED** hoặc **NOT TESTED**. Bản thương mại chỉ được phát hành khi mọi mục **P0** dưới đây đạt **PASS** với bằng chứng thật (video quay bằng điện thoại, ghi số đo).
@@ -35,6 +35,14 @@
 | C10 | **Độ trễ thật bằng video**: quay 240 fps cả tay và màn hình. Đếm số khung từ lúc tay chạm điểm xa nhất tới lúc mục tiêu phản hồi, chia cho 240 | Ghi ms (10 cú, lấy trung bình) | |
 | C11 | FPS và độ trễ SOLO trên LED khi **mở** và **đóng** Bàn điều khiển | Chênh lệch không đáng kể (ghi cả hai) | |
 
+### Tỉ lệ nhận diện (mục 26 RC7) — đếm tay từ video
+Quay video người chơi và màn hình cùng khung, 60 fps trở lên. Mỗi điều kiện C1–C8: người chơi đấm **50 cú có chủ đích** vào mục tiêu, cộng thêm **20 động tác không phải cú đấm** (vẫy tay, gãi đầu, chỉnh găng). Xem lại video và đếm:
+- **Đúng (TP):** cú đấm thật được game ghi nhận.
+- **Bỏ sót (FN):** cú đấm thật không được ghi nhận.
+- **Nhầm (FP):** game ghi nhận khi không có cú đấm, hoặc ghi nhận người khác trong khung.
+- Tỉ lệ đúng = TP/50 · Tỉ lệ bỏ sót = FN/50 · Nhầm = FP/20.
+- Ghi lại chế độ AI (Pose/Hand), tay trần hay găng, độ sáng (Shift+C).
+
 ## 3. P0 LED / HDMI
 | # | Bước (đang giữa ván SOLO trên LED, camera thật) | Kỳ vọng | Kết quả |
 |---|---|---|---|
@@ -66,4 +74,12 @@
 | D2 | **8 giờ liên tục** (sự kiện thật hoặc chạy thử): LED bật, Attract Mode xen giữa các lượt | RAM, CPU mỗi giờ. Số lần treo / lỗi. Nhiệt độ máy | |
 | D3 | Sau D2: tắt hẳn máy chủ, chạy lại | Bảng điểm SOLO, kết quả ARENA đã xác nhận còn đủ | |
 
-**Kết luận phát hành:** chỉ ký "0.9.0-rc.6 OFFLINE STABLE – đạt thương mại" khi O1–O6, C1–C11, L1–L8, N1–N5, D1–D3 đều PASS.
+## 7. Chế độ ENGINE RIÊNG (rc.7, tuỳ chọn)
+| # | Bước | Kỳ vọng | Kết quả |
+|---|---|---|---|
+| G1 | `START PUNCH CALM - ENGINE RIENG (thu nghiem).bat`, cho phép camera trong cửa sổ ENGINE, mở LED từ Bàn điều khiển | LED tự hiện hình ENGINE, không hỏi chọn cửa sổ | |
+| G2 | Giữa ván SOLO (camera thật): đóng LED 10 giây, mở lại | Ván KHÔNG dừng, camera không tắt, điểm vẫn chạy | |
+| G3 | Rút HDMI giữa ván | Như G2 | |
+| G4 | Đo độ trễ thật (video 240 fps): chế độ thường so với ENGINE RIÊNG | Ghi ms cả hai, chênh lệch chấp nhận được không | |
+
+**Kết luận phát hành:** chỉ ký "0.9.0-rc.7 OFFLINE STABLE – đạt thương mại" khi O1–O6, C1–C11, L1–L8, N1–N5, D1–D3 đều PASS.

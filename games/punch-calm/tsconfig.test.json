@@ -55,6 +55,12 @@
     "src/server/app.ts",
     "src/server/rbac.ts",
     "src/server/schema.sql.ts",
-    "src/motion/motion.ts"
+    "src/motion/motion.ts",
+    "src/net/netGuard.ts",
+    "src/perf/profile.ts",
+    "src/env/capabilities.ts",
+    "src/env/inApp.ts",
+    "src/diag/diag.ts",
+    "src/input/cameraHealth.ts"
   ]
 }

@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" translate="no">
   <head>
     <meta charset="utf-8" />
+    <meta name="google" content="notranslate" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>PUNCH CALM — LED</title>
-    <link rel="icon" href="/icons/favicon-32.png" />
+    <link rel="icon" href="icons/favicon-32.png" />
     <link rel="stylesheet" href="/src/style-fonts.css" />
     <link rel="stylesheet" href="/src/show/show.css" />
     <style>
@@ -21,6 +22,8 @@
       #black { position: fixed; inset: 0; background: #000; z-index: 50; }
       #tag { position: absolute; right: 1.2%; bottom: 1.2%; z-index: 40; padding: .4em .9em; border-radius: 99px; background: rgba(0,0,0,.6); color: #ffd98a; font: 800 clamp(10px, 1.4vmin, 28px) "Montserrat", system-ui, sans-serif; letter-spacing: .08em; }
       [hidden] { display: none !important; }
+      /* rc.7 cửa sổ ENGINE riêng: chỉ có game, không cảnh / không lớp phủ */
+      html[data-view="engine"] #scene, html[data-view="engine"] #tag, html[data-view="engine"] #black { display: none !important; }
     </style>
   </head>
   <body>

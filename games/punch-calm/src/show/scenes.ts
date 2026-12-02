@@ -5,7 +5,6 @@
  */
 import type { ArenaLive, ArenaStanding, Live, Params, Program, Scene, SoloLive } from "./client";
 import { qrSvg } from "../mp/qr";
-import { assetUrl } from "../baseUrl";
 
 export const GAME_NAME: Record<string, { vi: string; en: string }> = {
   smash: { vi: "Phá vỡ rào cản", en: "Smash Breaker" },
@@ -97,7 +96,7 @@ type Dict = (typeof T)["vi"];
 
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const safeColor = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : "#6d5cff");
-const media = (id: string) => (id && /^[a-f0-9]{16,64}\.[a-z0-9]+$/.test(id) ? assetUrl(`show/media/${id}`) : "");
+const media = (id: string) => (id && /^[a-f0-9]{16,64}\.[a-z0-9]+$/.test(id) ? `/show/media/${id}` : "");
 const fmt = (n: number, lang: string) => Math.round(n).toLocaleString(lang === "en" ? "en-US" : "vi-VN");
 const clock = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));

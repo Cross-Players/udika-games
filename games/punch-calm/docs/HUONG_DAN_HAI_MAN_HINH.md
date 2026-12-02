@@ -1,6 +1,6 @@
-# PUNCH CALM – Vận hành HAI MÀN HÌNH (Bàn điều khiển + LED) · bản 0.9.0-rc.6
+# PUNCH CALM – Vận hành HAI MÀN HÌNH (Bàn điều khiển + LED) · bản 0.9.0-rc.7
 
-> Không cần Internet. Đã kiểm thử tự động hai cửa sổ thật trên một máy (xem `docs/BAO_CAO_NGHIEM_THU_v0.9.0-rc.6.md`).
+> Không cần Internet. Đã kiểm thử tự động hai cửa sổ thật trên một máy (xem `docs/BAO_CAO_NGHIEM_THU_v0.9.0-rc.7.md`).
 > **Chưa nghiệm thu trên LED/HDMI vật lý và camera thật**. Hãy chạy thử đủ các bước dưới đây trước mỗi sự kiện.
 
 ## 1. Đấu nối
@@ -59,7 +59,23 @@ Các nút chính (TAKE, GIỮ HÌNH, BLACKOUT, TẮT TIẾNG, START / PAUSE / RE
 ## 6. Tỉ lệ màn LED
 Bố cục LED: Tự theo màn LED, 16:9, 16:10, 4:3, 21:9, 32:9, tuỳ chỉnh (px). Vùng an toàn chỉnh từng cạnh (%). Khung game SOLO giữ 16:9 (khuyên dùng) để vật thể không méo, mục tiêu không bị cắt; phần dư là nền.
 
-## 7. Sự cố
+## 7. Chế độ ENGINE RIÊNG (rc.7, tuỳ chọn — mặc định vẫn là chế độ thường)
+**Ý tưởng:** game và camera chạy trong một cửa sổ riêng tên **PUNCH CALM ENGINE**, nằm trên laptop phía sau Bàn điều khiển. Màn LED chỉ trình chiếu: vẽ các cảnh như thường, còn vùng game là hình chụp lại cửa sổ ENGINE ngay trên cùng máy (không qua mạng, không mở camera, không chạy AI). Vì vậy **đóng, tải lại hay mở lại LED, rút HDMI không chạm tới ván chơi và camera**.
+
+**Cách dùng:**
+1. Bấm `START PUNCH CALM - ENGINE RIENG (thu nghiem).bat` (cần Microsoft Edge, Windows có sẵn). Công cụ mở cửa sổ ENGINE và Bàn điều khiển.
+2. Lần đầu: bấm **Cho phép** camera **một lần** trong cửa sổ ENGINE (trình duyệt sẽ ghi nhớ).
+3. Trên Bàn điều khiển bấm **Mở / mở lại LED** như thường. LED tự mở ở chế độ TRÌNH CHIẾU và tự chọn cửa sổ ENGINE, không hỏi. Ô trạng thái hiện `ENGINE … · OK` và `LED (trình chiếu) … · hình game N fps`.
+4. Không đóng cửa sổ ENGINE trong suốt sự kiện. Để nó nằm sau Bàn điều khiển cũng được: Edge được chạy với cờ không giảm tốc khi bị che. Đã đo trên máy thật: bị che hoàn toàn vẫn giữ 60 fps. **Không thu nhỏ (minimize)** cửa sổ này.
+
+**Giới hạn (đo trên laptop Windows của khách hàng, GPU tích hợp):**
+- Hình game trên LED **trễ thêm khoảng 71–73 ms** (trung vị), p95 khoảng 85 ms. Đo 300 khung.
+- LED nhận **45–55 fps** thay vì 60 fps.
+- Người chơi nhìn LED để đấm nên độ trễ này cảm nhận được. Vì vậy **mặc định vẫn là chế độ thường**: LED chạy game và giữ ván khi gặp sự cố theo cơ chế rc.6.
+- Chọn ENGINE RIÊNG khi độ ổn định của LED quan trọng hơn vài chục mili-giây, ví dụ LED hay bị rút/cắm hoặc phải đổi máy chiếu giữa chương trình.
+- Chưa nghiệm thu với camera thật và màn LED vật lý.
+
+## 8. Sự cố
 | Tình huống | Hệ thống làm gì / bạn làm gì |
 |---|---|
 | Đóng / tải lại bàn điều khiển | LED và trận chạy bình thường. Mở lại `/control` |

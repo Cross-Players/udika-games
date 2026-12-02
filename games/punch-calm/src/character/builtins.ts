@@ -1,6 +1,5 @@
 import { BUILTIN_PREFIX, type CharacterDef } from "./character";
 import { CLOWN_SPRITES, FACE_IN_HEAD } from "../config";
-import { assetUrl } from "../baseUrl";
 
 /**
  * Nhân vật có sẵn — luôn có trong mọi bản (kể cả offline), không xoá được.
@@ -59,7 +58,7 @@ export const BUILTIN_SAMPLES: CharacterDef[] = [
 /** Đường dẫn ảnh của nhân vật mẫu (nằm trong bộ tài nguyên offline) */
 export function builtinSrc(id: string): string | null {
   const key = id.slice(BUILTIN_PREFIX.length);
-  if (["person", "robot", "mascot"].includes(key)) return assetUrl(`img/characters/${key}.webp`);
+  if (["person", "robot", "mascot"].includes(key)) return `img/characters/${key}.webp`;
   const k = BUILTIN_CLOWN_IDS.indexOf(id);
   return k >= 0 ? CLOWN_SPRITES[k].src : null;
 }

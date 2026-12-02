@@ -1,0 +1,94 @@
+[
+ {
+  "id": "E1",
+  "name": "ENGINE chạy ván SOLO; LED mirror KHÔNG tạo khung game / không chạy AI; máy chủ thấy 2 cửa sổ (engine + mirror)",
+  "result": "PASS",
+  "evidence": {
+   "engine": "playing",
+   "led_iframe": 0,
+   "views": [
+    "engine",
+    "mirror"
+   ]
+  }
+ },
+ {
+  "id": "E2",
+  "name": "ĐÓNG LED giữa ván: ván trên ENGINE VẪN CHẠY (không tạm dừng, không 'gián đoạn'), điểm tiếp tục tăng, đồng hồ chạy; bàn điều khiển báo LED chưa kết nối + ván vẫn chạy",
+  "result": "PASS",
+  "evidence": {
+   "trước": [
+    525,
+    55701
+   ],
+   "sau": [
+    "playing",
+    915,
+    51122
+   ],
+   "soloResume": null,
+   "alert": "⚠ LED chưa kết nối — bấm 'Mở / mở lại LED'. Ván SOLO vẫn chạy bình thường trên cửa sổ ENGINE (camera không bị gián đoạn)."
+  }
+ },
+ {
+  "id": "E3",
+  "name": "MỞ LẠI + TẢI LẠI LED giữa ván: ván không bị nạp lại (cùng mã ván), không mất điểm; LED trở lại đúng cảnh Gameplay",
+  "result": "PASS",
+  "evidence": {
+   "roundId": [
+    "rmx4eqcjbwwa6",
+    "rmx4eqcjbwwa6"
+   ],
+   "điểm": 1095,
+   "cảnh_LED": "gameplay"
+  }
+ },
+ {
+  "id": "E7",
+  "name": "Lệnh 'Tải lại LED' từ bàn điều khiển: LED tải lại, ENGINE KHÔNG tải lại, ván tiếp tục",
+  "result": "PASS",
+  "evidence": {
+   "engine_giữ_nguyên": true,
+   "led_đã_tải_lại": true,
+   "engine": [
+    "playing",
+    1095
+   ]
+  }
+ },
+ {
+  "id": "E4",
+  "name": "Engine không phát nhạc nền / tiếng cảnh (tránh trùng âm thanh với LED)",
+  "result": "PASS",
+  "evidence": {
+   "bgm_engine_playing": false
+  }
+ },
+ {
+  "id": "E5",
+  "name": "Kết thúc: điểm chốt từ ENGINE lên bảng thành tích đúng 1 lần",
+  "result": "PASS",
+  "evidence": {
+   "engine": [
+    "over",
+    1095
+   ],
+   "bảng": [
+    {
+     "name": "Khách E",
+     "score": 1095,
+     "game": "bag",
+     "at": 1796112056741
+    }
+   ]
+  }
+ },
+ {
+  "id": "E6",
+  "name": "Không lỗi JavaScript",
+  "result": "PASS",
+  "evidence": {
+   "errs": []
+  }
+ }
+]

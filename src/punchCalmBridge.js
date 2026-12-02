@@ -5,7 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 
-const VERSION = '0.9.0-rc.6';
+const VERSION = '0.9.0-rc.8';
 const SEC = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',

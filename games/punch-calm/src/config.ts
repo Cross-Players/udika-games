@@ -1,5 +1,4 @@
 import type { EnemyProfile } from "./types";
-import { assetUrl } from "./baseUrl";
 
 // Mọi con số chỉnh độ khó ở đây — sửa trực tiếp, không cần đụng code khác.
 /** Thời lượng ván (giây): các mức chọn nhanh, mặc định, và giới hạn khi tự nhập */
@@ -161,11 +160,11 @@ export const ENEMY_COLORS = ["#ef4444", "#3b82f6", "#facc15", "#22c55e", "#a855f
  * dùng để đặt mặt trùng vùng trúng đòn và để dán ảnh đối thủ tự chọn lên mặt.
  */
 export const CLOWN_SPRITES = [
-  { src: assetUrl("img/clowns/clown-1.webp"), face: { x: 0.485, y: 0.625, r: 0.217 } }, // cười híp mắt
-  { src: assetUrl("img/clowns/clown-2.webp"), face: { x: 0.476, y: 0.592, r: 0.225 } }, // ngạc nhiên
-  { src: assetUrl("img/clowns/clown-3.webp"), face: { x: 0.478, y: 0.625, r: 0.23 } }, // nháy mắt
-  { src: assetUrl("img/clowns/clown-4.webp"), face: { x: 0.478, y: 0.558, r: 0.22 } }, // mỉm cười
-  { src: assetUrl("img/clowns/clown-5.webp"), face: { x: 0.481, y: 0.561, r: 0.22 } }, // chống cằm
+  { src: "img/clowns/clown-1.webp", face: { x: 0.485, y: 0.625, r: 0.217 } }, // cười híp mắt
+  { src: "img/clowns/clown-2.webp", face: { x: 0.476, y: 0.592, r: 0.225 } }, // ngạc nhiên
+  { src: "img/clowns/clown-3.webp", face: { x: 0.478, y: 0.625, r: 0.23 } }, // nháy mắt
+  { src: "img/clowns/clown-4.webp", face: { x: 0.478, y: 0.558, r: 0.22 } }, // mỉm cười
+  { src: "img/clowns/clown-5.webp", face: { x: 0.481, y: 0.561, r: 0.22 } }, // chống cằm
 ] as const;
 
 /** Mặt chú hề chiếm bao nhiêu bán kính vùng trúng đòn (tóc xoăn toả ra ngoài) */

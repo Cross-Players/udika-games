@@ -6,7 +6,8 @@
 import asyncio, subprocess, time, json, shutil, sys, os, random
 from playwright.async_api import async_playwright
 STYLE = sys.argv[1] if len(sys.argv) > 1 else "adult"; N = int(sys.argv[2]) if len(sys.argv) > 2 else 100
-DEMO = f"/home/claude/m-{STYLE}"; PORT = 8870 + (0 if STYLE == "adult" else 5); DATA = f"/tmp/soak-{STYLE}"; U = f"http://localhost:{PORT}/"; SH = "/home/claude/qa/show"
+REAL = len(sys.argv) > 3 and sys.argv[3] == "real"  # rc.7: chơi ĐỦ thời lượng mỗi lượt, KHÔNG tua đồng hồ
+DEMO = f"/home/claude/m-{STYLE}"; PORT = 8870 + (0 if STYLE == "adult" else 5) + (20 if REAL else 0); DATA = f"/tmp/soak-{STYLE}{'-real' if REAL else ''}"; U = f"http://localhost:{PORT}/"; SH = "/home/claude/qa/show"
 GAMES = ["clown", "bag", "rush", "smash", "boss", "hunt", "dodge"]
 FF = "(()=>{const c=window.__qa.game.clock;c.accumulated=c.durationMs+10;})()"
 def start_srv():
@@ -70,16 +71,28 @@ async def main():
             ok_game = bool(pl and pl.get("game") == g)
             box = await led.evaluate("(()=>{const r=document.querySelector('#stage iframe').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()")
             t0 = time.time()
-            while time.time() - t0 < 2.0:
-                await led.mouse.click(box["x"] + box["w"] * random.uniform(.25, .75), box["y"] + box["h"] * random.uniform(.25, .75)); await led.wait_for_timeout(90)
-            f = frame()
-            try: await f.evaluate(FF)
-            except Exception as e: errs.append(f"ff{i}:{e}"[:150])
-            ov = await wait_state(["over"], 15)
+            if REAL:
+                # chơi đủ 30 s bằng chạm liên tục (không camera trong máy kiểm thử), không tua đồng hồ
+                ov = None
+                while time.time() - t0 < 50:
+                    await led.mouse.click(box["x"] + box["w"] * random.uniform(.2, .8), box["y"] + box["h"] * random.uniform(.2, .8)); await led.wait_for_timeout(110)
+                    if int((time.time() - t0) * 10) % 10 == 0:
+                        cur = await info()
+                        if cur and cur["state"] == "over": ov = cur; break
+                if not ov: ov = await wait_state(["over"], 20)
+                rounds_len = round(time.time() - t0, 1)
+            else:
+                while time.time() - t0 < 2.0:
+                    await led.mouse.click(box["x"] + box["w"] * random.uniform(.25, .75), box["y"] + box["h"] * random.uniform(.25, .75)); await led.wait_for_timeout(90)
+                f = frame()
+                try: await f.evaluate(FF)
+                except Exception as e: errs.append(f"ff{i}:{e}"[:150])
+                ov = await wait_state(["over"], 15)
+                rounds_len = 0
             await ctl.wait_for_timeout(700)
             s = await ctl.evaluate("window.__show.state()")
             board = [x for x in s["live"].get("soloBoard", []) if x["name"] == nm]
-            rounds.append({"i": i + 1, "game": g, "đúng_trò": ok_game, "kết_thúc": bool(ov and ov["state"] == "over"), "điểm": ov and ov.get("score"), "lên_bảng": len(board) == 1 and board[0]["score"] == (ov and ov.get("score"))})
+            rounds.append({"i": i + 1, "game": g, "đúng_trò": ok_game, "kết_thúc": bool(ov and ov["state"] == "over"), "điểm": ov and ov.get("score"), "thời_gian_chơi_s": rounds_len, "lên_bảng": len(board) == 1 and board[0]["score"] == (ov and ov.get("score"))})
             if (i + 1) % 10 == 0 or i == 0:
                 f = frame(); rss, cpu = proc(srv.pid)
                 row = {"lượt": i + 1, "phút": round((time.time() - t_start) / 60, 1), "heap_engine_MB": await heap(f), "heap_LED_MB": await heap(led), "heap_điều_khiển_MB": await heap(ctl),
@@ -102,6 +115,6 @@ async def main():
     h = [r["heap_engine_MB"] for r in rows if r["heap_engine_MB"] is not None]
     res = {"style": STYLE, "rounds": N, "lượt_lỗi": bad[:10], "số_lượt_lỗi": len(bad), "lỗi_JS": errs[:10], "bảng_trước_restart": n_board, "bảng_sau_restart": after,
            "heap_engine_đầu_cuối": [h[0], h[-1]] if h else None, "mẫu": rows, "thời_gian_phút": round((time.time() - t_start) / 60, 1)}
-    json.dump({**res, "chi_tiết_lượt": rounds}, open(f"{SH}/soak_{STYLE}.json", "w"), ensure_ascii=False, indent=1)
+    json.dump({**res, "chế_độ": "đủ thời lượng, không tua" if REAL else "tua đồng hồ", "chi_tiết_lượt": rounds}, open(f"{SH}/soak_{STYLE}{'_real' if REAL else ''}.json", "w"), ensure_ascii=False, indent=1)
     print("KẾT QUẢ", json.dumps({k: v for k, v in res.items() if k != "mẫu"}, ensure_ascii=False))
 asyncio.run(main())

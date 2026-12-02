@@ -1,9 +1,11 @@
+import "./net/installGuard";
 import "./ui/style";
-import { assetUrl } from "./baseUrl";
 import { applyDom, lang, langSwitcher, onLang, renderRich, t, type I18nKey } from "./i18n";
 // Phải import đầu tiên: bắt được cả lỗi xảy ra khi các module khác khởi tạo.
 import { breadcrumb, isChunkLoadError, logError, markBooted, setContextProvider } from "./telemetry/errorLog";
 import { IN_APP, IS_ANDROID, SYSTEM_BROWSER, chromeIntentUrl } from "./env/inApp";
+import { bootPerf, diag, getCaps, onProfileChange, perfManager } from "./perf/runtime";
+import { cameraPlayable } from "./env/capabilities";
 import { Game } from "./game/Game";
 import { MouseInput } from "./input/mouseInput";
 import { Diagnostics } from "./ui/diagnostics";
@@ -71,6 +73,8 @@ const camSelect = $<HTMLSelectElement>("cam-select");
 const status = $("status");
 const START_TEXT = overlayText.innerHTML;
 
+// rc.8 Universal Play Engine: chọn hồ sơ hiệu năng + đọc dấu sự cố phiên trước TRƯỚC khi tạo canvas
+const perfBoot = bootPerf();
 const renderer = new Renderer(canvas);
 const hud = new Hud();
 const quoteToast = new QuoteToast($("quote"));
@@ -224,7 +228,7 @@ void initQuotes();
 
 const tips = new Tips($("tip"), (action) => {
   if (action === "settings") $("btn-settings").click();
-  else window.open(assetUrl("feedback.html"), "_blank");
+  else window.open("/feedback.html", "_blank");
 });
 const LEVEL_UP_TEXT: Record<number, I18nKey> = {
   2: "play.lvl2",
@@ -256,6 +260,11 @@ const pwa = new Pwa({
 pwa.init();
 game.onStateChange = (s) => {
   setStage(s);
+  // dấu giai đoạn cho chẩn đoán / chống crash-loop (iOS có thể đóng trang không báo trước)
+  if (s === "playing") diag().phase("PLAYING", { game: game.challenge?.mode ?? "clown", input: mode });
+  else if (s === "over" || s === "menu") {
+    if (diag().currentPhase === "PLAYING") diag().phase("IDLE", { state: s, score: Math.round(game.score.stats.score) });
+  }
   if (s !== "recovering") showRecovery(null);
   if (s === "menu" || s === "over") pwa.idle();
 };
@@ -434,7 +443,7 @@ function showPlays(n: unknown) {
 // (tránh lỗi 404 lặp lại mỗi ván trong nhật ký và không gửi gì ra mạng giữa sự kiện).
 let playsApi = import.meta.env.VITE_EVENT_BUILD !== "1" && location.protocol.startsWith("http");
 if (playsApi)
-  fetch(assetUrl("api/plays"))
+  fetch("/api/plays")
     .then((r) => {
       if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) throw new Error("no api");
       return r.json();
@@ -443,7 +452,7 @@ if (playsApi)
     .catch(() => (playsApi = false));
 function recordPlay() {
   if (!playsApi || !navigator.onLine) return;
-  fetch(assetUrl("api/plays"), { method: "POST" })
+  fetch("/api/plays", { method: "POST" })
     .then((r) => r.json())
     .then((j) => showPlays(j.plays))
     .catch(() => {});
@@ -480,6 +489,29 @@ game.onCombo = (m, combo, bonus) => {
 };
 window.addEventListener("resize", fit);
 fit();
+// phiên trước bị đóng đột ngột (iOS giết tiến trình, không báo trước): báo nhẹ, KHÔNG tự tải lại, KHÔNG chặn người chơi
+if (diag().previous) {
+  const pv = diag().previous!;
+  const cp = pv.checkpoint as { score?: number } | undefined;
+  setStatus(t("perf.recovered", { phase: pv.phase, score: cp?.score ? t("perf.recoveredScore", { score: String(cp.score) }) : "" }));
+  breadcrumb(`recovered from abrupt close at ${pv.phase} → ${perfBoot.profile.name} (${perfBoot.reason})`);
+}
+// hồ sơ hiệu năng bị hạ giữa phiên (máy quá tải kéo dài) → vẽ lại với độ phân giải mới; hiệu ứng áp dụng từ ván sau
+onProfileChange(() => fit());
+// theo dõi hiệu năng khi chơi + lưu checkpoint điểm 2 giây/lần (còn lại nếu trang bị đóng đột ngột)
+{
+  let last = 0;
+  let lastCp = 0;
+  game.onFrame = (now) => {
+    if (last) perfManager.frame(now - last, now);
+    last = now;
+    if (now - lastCp > 2000) {
+      lastCp = now;
+      const st = game.score.stats;
+      diag().checkpoint({ game: game.challenge?.mode ?? "clown", score: Math.round(st.score), hits: st.targetsHit, timeLeftS: Math.round(game.timeLeftMs(now) / 1000), input: mode });
+    }
+  };
+}
 // Kiểm thử tự động (?qa): cho script kiểm thử đọc trạng thái game. Không ảnh hưởng người chơi.
 if (new URLSearchParams(location.search).has("qa")) (window as unknown as Record<string, unknown>).__qa = { game, hud };
 
@@ -565,12 +597,8 @@ function wireCamera(c: CameraInput) {
   };
   c.onHealth = (h) => {
     game.setCameraHealth(h);
-    camMsg =
-      h === "stalled"
-        ? t("cam.stalled")
-        : h === "failed"
-          ? t("cam.failed")
-          : null;
+    camMsg = h === "stalled" ? t("cam.stalled") : h === "failed" ? t("cam.failed") : h === "ai-slow" ? t("cam.aiSlow") : null;
+    camFailed = h === "failed";
     renderBlockMessage(c);
   };
   // Cổng tính điểm: không đủ điều kiện (mất người chơi, nhiều người, hình mờ...) → dừng tính điểm, nói rõ vì sao
@@ -591,6 +619,7 @@ function effectiveTracking(): "pose" | "hand" {
 }
 
 let camMsg: string | null = null;
+let camFailed = false;
 let trackMsg: TrackBlock | null = null;
 const TRACK_KEY: Record<Exclude<TrackBlock["reason"], "quality">, I18nKey> = {
   "no-player": "track.noPlayer",
@@ -602,6 +631,9 @@ const TRACK_KEY: Record<Exclude<TrackBlock["reason"], "quality">, I18nKey> = {
 };
 const TRACK_TEXT = new Proxy({} as Record<keyof typeof TRACK_KEY, string>, { get: (_o, k: string) => t(TRACK_KEY[k as keyof typeof TRACK_KEY]) });
 function renderBlockMessage(c: CameraInput): void {
+  if (camMsg && camFailed)
+    // RECOVERY_FAILED: nút kết nối lại ngay trong trò chơi (không tải lại trang, không chuyển trình duyệt)
+    return showRecovery(camMsg, { label: t("cam.reconnect"), run: () => void c.reconnect() });
   if (camMsg) return showRecovery(camMsg);
   const b = trackMsg;
   if (!b) return showRecovery(null);
@@ -847,8 +879,12 @@ $("btn-studio").addEventListener("click", async () => {
   pause();
   if (await requireStaff(t("staff.studio"))) void studio.open();
 });
+// ẩn trang / chuyển app / khoá màn hình / cuộc gọi đến: đánh dấu "đóng bình thường" (không tính là sự cố)
+window.addEventListener("pagehide", () => diag().markClean("pagehide"));
 document.addEventListener("visibilitychange", () => {
   breadcrumb(`visibility ${document.visibilityState}`);
+  if (document.hidden) diag().markClean("hidden");
+  else diag().markActive();
   if (document.hidden) pause(true);
   else {
     void camera?.revive("visible");
@@ -939,7 +975,11 @@ initShare(
 );
 
 // Mở trong Messenger / Facebook / Zalo...: camera hay bị chặn hoặc chập chờn → nhắc mở bằng trình duyệt
-if (IN_APP) {
+// rc.8: KHÔNG nhắc mở trình duyệt khác khi môi trường hiện tại đủ điều kiện chơi camera (Zalo/Facebook/Messenger có camera
+// vẫn chơi ngay tại chỗ). Chỉ nhắc khi thiếu khả năng thật (không HTTPS / không getUserMedia / không WebAssembly).
+const playable = cameraPlayable(getCaps());
+if (!playable.ok) diag().event("not_playable_here", { missing: playable.missing, inApp: IN_APP });
+if (IN_APP && !playable.ok) {
   const warn = $("inapp-warn");
   const renderWarn = () => {
     renderRich(warn, t("home.inapp", { app: IN_APP ?? "", browser: IS_ANDROID ? "Chrome" : "Safari (⋯ / ⋮)" }));

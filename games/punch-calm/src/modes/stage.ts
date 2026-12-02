@@ -1,8 +1,8 @@
+import { maxDpr } from "../perf/runtime";
 import type { Tone } from "../ui/tokens";
 import { balloon, block, cloud, coin, coinStack, dark, light, sunburst } from "../art/party";
 import { KIDS } from "../ui/style";
 import { DarkStageBackdrop } from "./stageDark";
-import { MAX_DPR } from "../render/quality";
 
 /**
  * NỀN SÂN KHẤU "PARTY 3D" — mỗi trò một không gian riêng, tươi sáng, giàu năng lượng
@@ -58,7 +58,7 @@ export class StageBackdrop {
       return this.darkStage.draw(c, w, h, _tone, floorY, now);
     }
     const th = THEMES[this.theme] ?? THEMES.smash;
-    const dpr = typeof devicePixelRatio === "number" ? Math.min(MAX_DPR, devicePixelRatio) : 1;
+    const dpr = maxDpr();
     const key = `${w}x${h}|${this.theme}|${floorY}|${this.image ? 1 : 0}`;
     if (key !== this.key || !this.cache) {
       this.key = key;

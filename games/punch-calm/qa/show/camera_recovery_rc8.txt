@@ -1,0 +1,95 @@
+{
+ "S1_normal": {
+  "ok": true,
+  "state": "TRACKING",
+  "health": [],
+  "gum": 1,
+  "models": 1,
+  "infer": 62,
+  "opens": 1,
+  "tracks": [
+   "live"
+  ]
+ },
+ "S2_ai_stall_camera_live": {
+  "ok": true,
+  "during": "AI_WARMUP",
+  "health": [
+   [
+    3964,
+    "ai-slow"
+   ],
+   [
+    10964,
+    "ok"
+   ]
+  ],
+  "gumCalls": 1,
+  "note": "bản cũ: báo 'Camera tạm mất hình' + mở lại getUserMedia"
+ },
+ "S3_track_ended": {
+  "ok": true,
+  "health": [
+   [
+    12996,
+    "stalled"
+   ],
+   [
+    14464,
+    "ok"
+   ]
+  ],
+  "gumCalls": 2,
+  "state": "TRACKING"
+ },
+ "S4_cannot_reopen": {
+  "ok": true,
+  "reopenAttemptsMs": [
+   18876,
+   20828,
+   24828
+  ],
+  "gapsMs": [
+   1952,
+   4000
+  ],
+  "gumCallsWhileFailing": 6,
+  "stateAfter25s": "RECOVERY_FAILED",
+  "afterReconnect": "TRACKING",
+  "health": [
+   [
+    19011,
+    "stalled"
+   ],
+   [
+    32964,
+    "failed"
+   ],
+   [
+    44964,
+    "ok"
+   ]
+  ]
+ },
+ "S5_video_paused": {
+  "ok": true,
+  "health": [
+   [
+    50964,
+    "stalled"
+   ],
+   [
+    52464,
+    "ok"
+   ]
+  ],
+  "state": "TRACKING"
+ },
+ "resources": {
+  "ok": true,
+  "models": 1,
+  "pageErrors": [],
+  "chainIdMonotonic": 4
+ }
+}
+TỔNG: PASS (6/6)

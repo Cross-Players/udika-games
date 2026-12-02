@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { currentProfile, diag } from "../perf/runtime";
 export interface CameraInfo {
   deviceId: string;
   label: string;
@@ -15,65 +16,109 @@ export async function listCameras(): Promise<CameraInfo[]> {
 
 export class CameraError extends Error {}
 
-/** Mở camera vào thẻ video. Trả về stream để tắt về sau. */
+/**
+ * CAMERA MANAGER (rc.8): mỗi trang chỉ MỘT lần mở camera tại một thời điểm (khoá khởi tạo — bấm đúp / gọi đồng thời dùng
+ * chung một lời hứa), cấu hình theo hồ sơ hiệu năng, thử cấu hình đơn giản hơn với SỐ LẦN GIỚI HẠN, chờ video có kích thước
+ * và khung hình thật trước khi trả về. Không bao giờ xin micro. Không vòng lặp xin quyền.
+ */
+let opening: Promise<MediaStream> | null = null;
+
 export async function openCamera(video: HTMLVideoElement, deviceId?: string): Promise<MediaStream> {
+  if (opening) return opening;
+  opening = openCameraInner(video, deviceId).finally(() => (opening = null));
+  return opening;
+}
+
+async function openCameraInner(video: HTMLVideoElement, deviceId?: string): Promise<MediaStream> {
   if (!window.isSecureContext) {
     throw new CameraError(t("cam.httpsOnly"));
   }
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new CameraError(t("cam.unsupported"));
   }
-  // Ưu tiên 1280×720 @ 60 fps; dùng "ideal" (không ép) để máy không hỗ trợ tự chọn cấu hình gần nhất
-  // (thường 720p@30 hoặc 640×480@30) thay vì báo lỗi. FPS / độ phân giải THẬT đo sau khi mở (Camera Diagnostics).
-  // "low": máy yếu / chạy AI bằng CPU — 640×480@30 nhẹ hơn nhiều.
-  // Trên iPhone/iPad ưu tiên 480×360@24fps (MediaPipe Pose nội bộ chỉ dùng 256×256) để giảm mạnh RAM/CPU & tránh sập tab.
-  // Trên Safari macOS ưu tiên 640×480@30fps.
-  const isIOS =
-    typeof navigator !== "undefined" &&
-    (/iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-      (/Macintosh/i.test(navigator.userAgent) && (navigator.maxTouchPoints ?? 0) > 1));
-  const isMacSafari =
-    typeof navigator !== "undefined" &&
-    !isIOS &&
-    /Safari/i.test(navigator.userAgent) &&
-    !/Chrome|Chromium|Edg|OPR|Firefox|Android/i.test(navigator.userAgent);
+  // Cấu hình theo hồ sơ hiệu năng (SAFE 640×480@30 · BALANCED 960×540@30 · HIGH 1280×720@60); "ideal" (không ép) để máy
+  // không hỗ trợ tự chọn cấu hình gần nhất. "low" (Cài đặt): luôn 640×480@30. FPS / độ phân giải THẬT đo sau khi mở.
   const pref = cameraPreference();
-  const idealW = isIOS ? 480 : pref === "low" || isMacSafari ? 640 : 1280;
-  const idealH = isIOS ? 360 : pref === "low" || isMacSafari ? 480 : 720;
-  const idealFps = isIOS ? 24 : pref === "low" || isMacSafari ? 30 : 60;
-  const constraints = (id?: string): MediaStreamConstraints => ({
+  const cam = pref === "low" ? { w: 640, h: 480, fps: 30 } : currentProfile().cam;
+  const constraints = (id: string | undefined, c: { w: number; h: number; fps: number } | null): MediaStreamConstraints => ({
     audio: false,
-    video: {
-      deviceId: id ? { exact: id } : undefined,
-      facingMode: id ? undefined : "user",
-      width: { ideal: idealW },
-      height: { ideal: idealH },
-      frameRate: { ideal: idealFps },
-    },
+    video: c
+      ? { deviceId: id ? { exact: id } : undefined, facingMode: id ? undefined : "user", width: { ideal: c.w }, height: { ideal: c.h }, frameRate: { ideal: c.fps } }
+      : id
+        ? { deviceId: { exact: id } }
+        : { facingMode: "user" },
   });
-  let stream: MediaStream;
-  try {
+  // các bước thử (giới hạn): cấu hình hồ sơ → camera mặc định → 640×480 → tối giản
+  const attempts: [string | undefined, { w: number; h: number; fps: number } | null][] = [[deviceId, cam]];
+  if (deviceId) attempts.push([undefined, cam]);
+  if (cam.w > 640) attempts.push([undefined, { w: 640, h: 480, fps: 30 }]);
+  attempts.push([undefined, null]);
+  const d = diag();
+  d.phase("PERMISSION_REQUESTED", { cam: `${cam.w}x${cam.h}@${cam.fps}` });
+  const tAsk = performance.now();
+  let stream: MediaStream | null = null;
+  let lastErr: unknown = null;
+  for (const [id, c] of attempts) {
     try {
-      stream = await navigator.mediaDevices.getUserMedia(constraints(deviceId));
+      stream = await navigator.mediaDevices.getUserMedia(constraints(id, c));
+      break;
     } catch (e) {
-      // Camera đã lưu không còn (VD: iPhone không ở gần) → dùng camera mặc định
+      lastErr = e;
       const n = (e as DOMException).name;
-      if (!deviceId || (n !== "OverconstrainedError" && n !== "NotFoundError")) throw e;
-      stream = await navigator.mediaDevices.getUserMedia(constraints());
+      d.event("camera_attempt_failed", { name: n, want: c ? `${c.w}x${c.h}@${c.fps}` : "default", device: !!id });
+      // chỉ thử cấu hình khác khi lỗi do cấu hình / thiết bị; từ chối quyền thì dừng ngay (không hỏi lại)
+      if (n !== "OverconstrainedError" && n !== "NotFoundError" && n !== "NotReadableError" && n !== "AbortError") break;
     }
-  } catch (e) {
-    const name = (e as DOMException).name;
-    if (name === "NotAllowedError")
-      throw new CameraError(t("cam.denied"));
+  }
+  if (!stream) {
+    const name = (lastErr as DOMException)?.name;
+    d.event("camera_failed", { name });
+    if (name === "NotAllowedError") throw new CameraError(t("cam.denied"));
     if (name === "NotFoundError") throw new CameraError(t("cam.notFound"));
     if (name === "NotReadableError") throw new CameraError(t("cam.busy"));
     throw new CameraError(t("cam.openFailed", { name }));
   }
-  video.srcObject = stream;
+  const tGranted = performance.now();
+  d.counts.cameraOpens++;
+  // gắn stream: video im lặng, phát tại chỗ (iOS), tự chạy
   video.muted = true;
   video.playsInline = true;
-  await video.play();
+  video.setAttribute("playsinline", "");
+  video.setAttribute("muted", "");
+  video.autoplay = true;
+  video.srcObject = stream;
+  try {
+    await video.play();
+  } catch (e) {
+    // WebView đôi khi từ chối play() lần đầu dù đã có quyền → thử lại MỘT lần sau khi có dữ liệu
+    d.event("video_play_rejected", { name: (e as DOMException)?.name });
+    await waitFor(() => video.readyState >= 1, 2000);
+    await video.play().catch(() => {});
+  }
+  // chờ khung hình thật (có kích thước) trước khi cho AI chạy — không suy luận trên khung rỗng
+  const ok = await waitFor(() => video.readyState >= 2 && video.videoWidth > 0, 5000);
+  const info = streamInfo(stream);
+  d.phase("CAMERA_READY", {
+    waitPermissionMs: Math.round(tGranted - tAsk),
+    firstFrameMs: Math.round(performance.now() - tGranted),
+    frame: `${video.videoWidth}x${video.videoHeight}`,
+    settings: info ? `${info.width}x${info.height}@${info.frameRate}` : "",
+    framesOk: ok,
+    opens: d.counts.cameraOpens,
+  });
   return stream;
+}
+
+function waitFor(cond: () => boolean, ms: number): Promise<boolean> {
+  return new Promise((res) => {
+    const t0 = performance.now();
+    const step = () => {
+      if (cond()) return res(true);
+      if (performance.now() - t0 > ms) return res(false);
+      setTimeout(step, 40);
+    };
+    step();
+  });
 }
 
 export type CameraPref = "auto" | "low";
