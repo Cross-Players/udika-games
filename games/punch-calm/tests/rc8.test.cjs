@@ -220,3 +220,54 @@ test("RC8-13: Windows dùng WebGL phần mềm (SwiftShader / Microsoft Basic Re
   assert.equal(sw.profile.delegate, "CPU");
   assert.equal(sw.profile.name, "BALANCED");
 });
+
+test("RC8-14: RecoveryPlanner KHÔNG reset bộ đếm mở lại camera quá sớm khi camera chập chờn; giới hạn cứng 3 lần / 60 s", () => {
+  const { RecoveryPlanner, HEALTH } = require(`${B}/input/cameraHealth.js`);
+  const p = new RecoveryPlanner();
+  const at = (now) => ({ now, visible: true, modelBusy: false });
+  // Giả lập camera chập chờn: mở lại được 5 s TRACKING rồi lại ngắt — lặp 3 lần phải dừng ở fail
+  assert.equal(p.decide("CAMERA_INTERRUPTED", at(0)).kind, "reopen");
+  p.observe("TRACKING", 1000);
+  p.observe("TRACKING", 6000); // mới ổn định 5 s (< 15 s) → KHÔNG reset
+  assert.equal(p.reopens, 1);
+
+  assert.equal(p.decide("CAMERA_INTERRUPTED", at(7000)).kind, "reopen");
+  p.observe("TRACKING", 8000);
+  p.observe("TRACKING", 16_000); // mới ổn định 8 s (< 15 s) → KHÔNG reset
+  assert.equal(p.reopens, 2);
+
+  assert.equal(p.decide("CAMERA_INTERRUPTED", at(17_000)).kind, "reopen");
+  p.observe("TRACKING", 18_000);
+  p.observe("TRACKING", 25_000); // mới ổn định 7 s (< 15 s) → KHÔNG reset
+  assert.equal(p.reopens, 3);
+
+  // Lần ngắt thứ 4 (sau backoff 8 s) → phải FAIL, không tự mở lại lần 4
+  assert.equal(p.decide("CAMERA_INTERRUPTED", at(26_000)).kind, "fail");
+  assert.equal(p.failed, true);
+
+  // Kể cả khi mỗi lần ổn định > 15 s nhưng vẫn ngắt liên tục trong cửa sổ 60 s → vẫn chặn ở 3 lần
+  const q = new RecoveryPlanner();
+  assert.equal(q.decide("CAMERA_INTERRUPTED", at(0)).kind, "reopen");
+  q.observe("TRACKING", 1000);
+  q.observe("TRACKING", 17_000); // ổn định 16 s nhưng lần mở 0 vẫn trong cửa sổ 60 s
+  assert.equal(q.reopens, 1);
+  assert.equal(q.decide("CAMERA_INTERRUPTED", at(18_000)).kind, "reopen");
+  q.observe("TRACKING", 19_000);
+  q.observe("TRACKING", 35_000); // vẫn trong 60 s → còn 2 lượt
+  assert.equal(q.reopens, 2);
+  assert.equal(q.decide("CAMERA_INTERRUPTED", at(36_000)).kind, "reopen");
+  assert.equal(q.decide("CAMERA_INTERRUPTED", at(50_000)).kind, "fail");
+
+  // Sau khi đã ổn định liên tục ≥ 15 s VÀ quá cửa sổ 60 s → bộ đếm mới thực sự về 0
+  const r = new RecoveryPlanner();
+  assert.equal(r.decide("CAMERA_INTERRUPTED", at(0)).kind, "reopen");
+  r.observe("TRACKING", 1000);
+  r.observe("TRACKING", 1000 + HEALTH.REOPEN_WINDOW_MS + 1000);
+  assert.equal(r.reopens, 0);
+
+  // Kiểm tra mã nguồn cameraInput.ts không gọi planner.reset() trong check()
+  const src = fs.readFileSync(path.join(ROOT, "src/input/cameraInput.ts"), "utf8");
+  const checkFn = src.slice(src.indexOf("private check ="), src.indexOf("private tick ="));
+  assert.doesNotMatch(checkFn, /this\.planner\.reset\(\)/, "check() không được gọi planner.reset() sớm");
+  assert.match(checkFn, /this\.planner\.observe\(state, now\)/);
+});

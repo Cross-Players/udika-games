@@ -59,6 +59,10 @@ export const HEALTH = {
   FRESH_MS: 1000,
   /** số lần play() lại video tối đa cho một sự cố trước khi chờ bằng chứng mạnh hơn */
   MAX_PLAYS: 2,
+  /** camera phải TRACKING liên tục chừng này mới coi là ổn định để đặt lại bộ đếm khôi phục (tránh reset sớm khi camera chập chờn) */
+  STABLE_RESET_MS: 15_000,
+  /** cửa sổ trượt (ms): trong khoảng này tổng số lần tự mở lại camera không bao giờ vượt quá MAX_REOPENS */
+  REOPEN_WINDOW_MS: 60_000,
 } as const;
 
 /** Phân loại tình trạng từ tín hiệu đo được. Không bao giờ trả về NO_HAND/LOW_CONFIDENCE (đó là việc của cổng tính điểm). */
@@ -87,11 +91,15 @@ export class RecoveryPlanner {
   plays = 0;
   reopens = 0;
   private nextAt = 0;
+  private stableSince = -1;
+  private reopenTimes: number[] = [];
   failed = false;
 
   reset(): void {
     this.plays = this.reopens = 0;
     this.nextAt = 0;
+    this.stableSince = -1;
+    this.reopenTimes = [];
     this.failed = false;
   }
 
@@ -100,9 +108,27 @@ export class RecoveryPlanner {
     this.reset();
   }
 
+  /**
+   * Theo dõi độ ổn định sau khôi phục: KHÔNG đặt lại bộ đếm ngay khi vừa thấy lại 1 khung hình hay sau 0,8 s.
+   * Chỉ đặt lại `plays` và các lượt `reopen` đã ra ngoài cửa sổ trượt 60 s sau khi TRACKING liên tục ≥ 15 s.
+   */
+  observe(state: CameraState, now: number): void {
+    if (state !== "TRACKING") {
+      this.stableSince = -1;
+      return;
+    }
+    if (this.stableSince < 0) this.stableSince = now;
+    if (now - this.stableSince < HEALTH.STABLE_RESET_MS) return;
+    this.plays = 0;
+    this.reopenTimes = this.reopenTimes.filter((t) => now - t < HEALTH.REOPEN_WINDOW_MS);
+    this.reopens = this.reopenTimes.length;
+    if (this.reopens < HEALTH.MAX_REOPENS) this.failed = false;
+  }
+
   decide(state: CameraState, s: Pick<HealthSignals, "now" | "visible" | "modelBusy">): RecoveryAction {
     if (!s.visible || this.failed) return { kind: "none" };
     if (state !== "FRAME_STALLED" && state !== "CAMERA_INTERRUPTED") return { kind: "none" };
+    this.stableSince = -1;
     if (s.now < this.nextAt) return { kind: "none" };
     // không mở lại camera khi mô hình AI đang tải / đổi backend (hai việc nặng bộ nhớ cùng lúc trên iPhone)
     if (state === "FRAME_STALLED" || s.modelBusy) {
@@ -111,10 +137,12 @@ export class RecoveryPlanner {
       this.nextAt = s.now + HEALTH.BACKOFF_MS[0];
       return { kind: "play" };
     }
-    if (this.reopens >= HEALTH.MAX_REOPENS) {
+    this.reopenTimes = this.reopenTimes.filter((t) => s.now - t < HEALTH.REOPEN_WINDOW_MS);
+    if (this.reopens >= HEALTH.MAX_REOPENS || this.reopenTimes.length >= HEALTH.MAX_REOPENS) {
       this.failed = true;
       return { kind: "fail" };
     }
+    this.reopenTimes.push(s.now);
     const attempt = ++this.reopens;
     this.nextAt = s.now + HEALTH.BACKOFF_MS[Math.min(attempt, HEALTH.BACKOFF_MS.length) - 1];
     return { kind: "reopen", attempt };

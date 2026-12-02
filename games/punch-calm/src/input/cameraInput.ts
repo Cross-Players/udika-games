@@ -656,19 +656,19 @@ export class CameraInput implements InputSource {
     this.setState(state);
 
     // --- báo cho game ---
+    this.planner.observe(state, now);
     if (CAMERA_FAULT.has(state) || (this.reviving && state === "INITIALIZING")) {
       this.faultClearSince = -1;
       this.emitHealth(state === "RECOVERY_FAILED" ? "failed" : "stalled");
     } else if (this.health === "stalled" || this.health === "failed") {
-      // hết sự cố camera: cần có hình liên tục một lúc mới cho chơi tiếp (không nhấp nháy dừng/chạy)
+      // hết sự cố camera: cần có hình liên tục một lúc mới cho chơi tiếp (không nhấp nháy dừng/chạy);
+      // KHÔNG gọi planner.reset() ở đây — bộ đếm mở lại chỉ được xóa sau khi TRACKING ổn định ≥ 15 s (trong planner.observe)
       if (this.faultClearSince < 0) this.faultClearSince = now;
       if (now - this.faultClearSince >= CLEAR_FAULT_MS) {
-        this.planner.reset();
         this.emitHealth(this.scoring && AI_HOLD.has(state) ? "ai-slow" : "ok");
       }
     } else {
       this.emitHealth(this.scoring && AI_HOLD.has(state) ? "ai-slow" : "ok");
-      if (state === "TRACKING") this.planner.reset();
     }
 
     // --- rVFC bị trình duyệt tạm ngưng (vd video bị tối ưu nền) trong khi video vẫn tiến → chuyển sang rAF ---
