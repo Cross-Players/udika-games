@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { currentProfile, diag } from "../perf/runtime";
+import { IN_APP } from "../env/inApp";
 export interface CameraInfo {
   deviceId: string;
   label: string;
@@ -22,6 +23,81 @@ export class CameraError extends Error {}
  * và khung hình thật trước khi trả về. Không bao giờ xin micro. Không vòng lặp xin quyền.
  */
 let opening: Promise<MediaStream> | null = null;
+
+/**
+ * rc.8-fix (log Zalo iOS 03/12): KHÔNG gọi getUserMedia khi trang chưa hiện ỔN ĐỊNH. WebView của Zalo bật hộp xin quyền
+ * native mỗi lần mở lại camera sau khi track bị ngắt (trang nháy hidden/visible ~100 ms); gọi getUserMedia lúc trang
+ * đang ẩn / vừa hiện lại thì treo hàng chục giây (AbortError) hoặc bị từ chối ngay (NotAllowedError) → kẹt màn đen.
+ */
+export const VISIBLE_SETTLE_MS = 700;
+let visibleSince = typeof document === "undefined" || document.visibilityState === "visible" ? 0 : -1;
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    visibleSince = document.visibilityState === "visible" ? performance.now() : -1;
+  });
+}
+export function visibleStable(settleMs = VISIBLE_SETTLE_MS): boolean {
+  return document.visibilityState === "visible" && visibleSince >= 0 && performance.now() - visibleSince >= settleMs;
+}
+/** Chờ trang hiện liên tục ≥ settleMs. Trả false nếu bị huỷ (cancelled() = true) trong lúc chờ. */
+export function waitVisibleStable(cancelled: () => boolean = () => false, settleMs = VISIBLE_SETTLE_MS): Promise<boolean> {
+  return new Promise((res) => {
+    const step = () => {
+      if (cancelled()) return res(false);
+      if (visibleStable(settleMs)) return res(true);
+      setTimeout(step, 100);
+    };
+    step();
+  });
+}
+
+/**
+ * MỘT getUserMedia đang chờ tại một thời điểm. Hết giờ chờ của ta KHÔNG huỷ được yêu cầu trong WebKit (hộp xin quyền vẫn
+ * còn) — trước đây ta xin chồng yêu cầu mới → WebKit huỷ/ từ chối cả hai. Nay lần mở sau DÙNG LẠI yêu cầu đang chờ.
+ */
+let pendingGum: Promise<MediaStream> | null = null;
+/** Stream đến TRỄ (người dùng bấm Cho phép sau khi ta hết giờ chờ): giữ ngắn hạn để lần mở kế tiếp nhận luôn, khỏi hỏi lại */
+let lateStream: MediaStream | null = null;
+const LATE_KEEP_MS = 20_000;
+/** stream đã được giao cho game — không bao giờ bị dọn như stream trễ */
+const adopted = new WeakSet<MediaStream>();
+
+function liveStream(s: MediaStream | null): s is MediaStream {
+  return !!s?.getVideoTracks().some((t) => t.readyState === "live");
+}
+
+function requestStream(c: MediaStreamConstraints): Promise<MediaStream> {
+  if (liveStream(lateStream)) {
+    const s = lateStream;
+    lateStream = null;
+    diag().event("camera_late_adopted", {});
+    return Promise.resolve(s);
+  }
+  lateStream = null;
+  if (pendingGum) {
+    diag().event("camera_gum_reuse", {});
+    return pendingGum;
+  }
+  const p = navigator.mediaDevices.getUserMedia(c);
+  pendingGum = p;
+  const clear = () => {
+    if (pendingGum === p) pendingGum = null;
+  };
+  p.then(clear, clear);
+  return p;
+}
+
+function keepLate(s: MediaStream): void {
+  if (adopted.has(s) || s === lateStream) return;
+  if (lateStream && lateStream !== s) stopCamera(lateStream);
+  lateStream = s;
+  diag().event("camera_late_kept", {});
+  setTimeout(() => {
+    if (adopted.has(s)) return;
+    if (lateStream === s) lateStream = null;
+    stopCamera(s); // không ai nhận → tắt đèn camera (quyền riêng tư)
+  }, LATE_KEEP_MS);
+}
 
 export async function openCamera(video: HTMLVideoElement, deviceId?: string): Promise<MediaStream> {
   if (opening) return opening;
@@ -54,18 +130,28 @@ async function openCameraInner(video: HTMLVideoElement, deviceId?: string): Prom
   if (cam.w > 640) attempts.push([undefined, { w: 640, h: 480, fps: 30 }]);
   attempts.push([undefined, null]);
   const d = diag();
+  // trang đang ẩn / vừa hiện lại (hộp xin quyền native, chuyển app...) → chờ hiện ổn định rồi mới xin camera
+  if (!visibleStable()) {
+    d.event("camera_wait_visible", { state: document.visibilityState });
+    await waitVisibleStable();
+  }
   d.phase("PERMISSION_REQUESTED", { cam: `${cam.w}x${cam.h}@${cam.fps}` });
   const tAsk = performance.now();
   let stream: MediaStream | null = null;
   let lastErr: unknown = null;
+  let aborts = 0;
   for (const [id, c] of attempts) {
     try {
-      stream = await withCameraTimeout(navigator.mediaDevices.getUserMedia(constraints(id, c)), 15_000);
+      stream = await withCameraTimeout(requestStream(constraints(id, c)), 15_000);
       break;
     } catch (e) {
       lastErr = e;
       const n = (e as DOMException).name;
-      d.event("camera_attempt_failed", { name: n, want: c ? `${c.w}x${c.h}@${c.fps}` : "default", device: !!id });
+      d.event("camera_attempt_failed", { name: n, want: c ? `${c.w}x${c.h}@${c.fps}` : "default", device: !!id, vis: document.visibilityState });
+      // hết giờ chờ = yêu cầu vẫn treo trong WebKit (thường là hộp xin quyền chưa trả lời) → KHÔNG xin chồng
+      if (n === "TimeoutError") break;
+      // AbortError: chỉ thử lại MỘT lần và chỉ khi trang đang hiện ổn định (bị ngắt do ẩn trang thì thử nữa cũng hỏng)
+      if (n === "AbortError" && (++aborts > 1 || !visibleStable())) break;
       // chỉ thử cấu hình khác khi lỗi do cấu hình / thiết bị; từ chối quyền thì dừng ngay (không hỏi lại)
       if (n !== "OverconstrainedError" && n !== "NotFoundError" && n !== "NotReadableError" && n !== "AbortError") break;
     }
@@ -73,12 +159,15 @@ async function openCameraInner(video: HTMLVideoElement, deviceId?: string): Prom
   if (!stream) {
     const name = (lastErr as DOMException)?.name;
     d.event("camera_failed", { name });
-    if (name === "NotAllowedError") throw new CameraError(t("cam.denied"));
+    if (name === "NotAllowedError") throw Object.assign(new CameraError(IN_APP ? t("cam.deniedInApp", { app: IN_APP }) : t("cam.denied")), { name: "NotAllowedError" });
+    if (name === "TimeoutError") throw Object.assign(new CameraError(t("cam.timeout")), { name: "TimeoutError" });
     if (name === "NotFoundError") throw new CameraError(t("cam.notFound"));
     if (name === "NotReadableError") throw new CameraError(t("cam.busy"));
     throw new CameraError(t("cam.openFailed", { name }));
   }
   const tGranted = performance.now();
+  adopted.add(stream);
+  if (lateStream === stream) lateStream = null;
   d.counts.cameraOpens++;
   // gắn stream: video im lặng, phát tại chỗ (iOS), tự chạy
   video.muted = true;
@@ -114,13 +203,14 @@ function withCameraTimeout(p: Promise<MediaStream>, ms: number): Promise<MediaSt
     let settled = false;
     const timer = setTimeout(() => {
       settled = true;
-      reject(Object.assign(new Error("getUserMedia timeout"), { name: "AbortError" }));
+      reject(Object.assign(new Error("getUserMedia timeout"), { name: "TimeoutError" }));
     }, ms);
     p.then(
       (s) => {
         clearTimeout(timer);
         if (settled) {
-          stopCamera(s); // đến trễ sau timeout → tắt ngay tránh rò đèn camera
+          // đến trễ sau timeout (người dùng vừa bấm Cho phép) → giữ 20 s cho lần mở kế tiếp; không ai nhận thì tự tắt
+          keepLate(s);
           return;
         }
         settled = true;

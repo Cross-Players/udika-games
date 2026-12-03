@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import type { InputSource } from "./InputSource";
 import type { HandPoint, PunchEvent } from "../types";
 import type { Sensitivity } from "../config";
-import { openCamera, stopCamera, streamInfo } from "./camera";
+import { openCamera, stopCamera, streamInfo, visibleStable, waitVisibleStable } from "./camera";
 import type { FistTracker, TrackingMode } from "./handTracker";
 import { latency } from "./latency";
 import { PunchDetector } from "./punchDetector";
@@ -40,6 +40,11 @@ const SLOW_FRAME_MS = 700;
 const CHECK_MS = 500;
 /** hết sự cố camera phải có hình liên tục chừng này mới cho chơi tiếp */
 const CLEAR_FAULT_MS = 800;
+/**
+ * Sau khi track bị ngắt, chờ chừng này rồi mới mở lại camera. Log Zalo iOS: track "ended" thường đến ~1 s TRƯỚC khi
+ * trang bị ẩn (WebView/OS đang giành camera) — mở lại ngay lập tức (2 ms) là xin quyền đúng lúc trang sắp ẩn → treo.
+ */
+const ENDED_GRACE_MS = 1200;
 /** Số lần nhận diện lỗi liên tiếp trước khi chuyển MediaPipe sang CPU */
 const MAX_DETECT_ERRORS = 3;
 
@@ -147,6 +152,8 @@ export class CameraInput implements InputSource {
   private strictStation = false;
   /** phiên stream: kết quả mở camera / sự kiện track của phiên cũ bị bỏ qua */
   private streamToken = 0;
+  /** thời điểm track camera bị ngắt gần nhất (để chờ ân hạn trước khi mở lại) */
+  private endedAt = -Infinity;
   /** chi tiết trạng thái (Diagnostics / màn hình nhân viên) */
   onState: ((s: CameraState) => void) | null = null;
   /** Trạng thái khởi động (đang chờ quyền camera / đang tải AI / sẵn sàng) để hiện cho người dùng */
@@ -504,6 +511,13 @@ export class CameraInput implements InputSource {
           this.video.srcObject = null;
           this.lastVideoTime = -1;
           this.lastRvfcFrames = -1;
+          // KHÔNG xin camera khi trang đang ẩn / vừa hiện lại (hộp xin quyền native của Zalo, chuyển app...):
+          // chờ trang hiện ổn định; thoát game / đổi camera trong lúc chờ thì huỷ, không bật camera nữa
+          const tok = this.streamToken;
+          if (!visibleStable()) {
+            d.event("camera_revive_wait_visible", { reason, vis: document.visibilityState });
+            if (!(await waitVisibleStable(() => !this.running || tok !== this.streamToken))) return;
+          }
           await this.openStream();
         } else if (this.video.paused) {
           await this.video.play();
@@ -555,7 +569,20 @@ export class CameraInput implements InputSource {
       t.addEventListener("ended", () => {
         if (token !== this.streamToken) return;
         breadcrumb("camera track ended");
-        diag().event("camera_track_ended", { label: t.label.slice(0, 40) });
+        this.endedAt = performance.now();
+        diag().event("camera_track_ended", {
+          label: t.label.slice(0, 40),
+          vis: document.visibilityState,
+          focus: document.hasFocus(),
+          paused: this.paused,
+        });
+        // Camera chắc chắn đã mất: báo game DỪNG NGAY (đồng hồ, điểm, âm thanh) kể cả khi trang đang ẩn / ván đang
+        // tạm dừng. Trước đây check() bỏ qua khi ẩn/tạm dừng → có lúc ván vẫn chạy (có tiếng) trên màn camera đen.
+        if (this.running) {
+          this.setState("CAMERA_INTERRUPTED");
+          this.faultClearSince = -1;
+          this.emitHealth(this.planner.failed ? "failed" : "stalled");
+        }
         this.check();
       });
       t.addEventListener("mute", () => {
@@ -645,7 +672,8 @@ export class CameraInput implements InputSource {
     const tr = this.stream?.getVideoTracks()[0];
     const sig = {
       now,
-      visible: true,
+      // chỉ cho phép hành động khôi phục khi trang đã hiện ỔN ĐỊNH và đã qua ân hạn sau khi track bị ngắt
+      visible: visibleStable() && now - this.endedAt >= ENDED_GRACE_MS,
       // đang chạy mà không còn stream (lần mở lại vừa thất bại) = camera bị ngắt, KHÔNG phải "đang khởi tạo"
       // (nếu coi là khởi tạo thì bộ khôi phục dừng và game có thể chạy tiếp khi không có camera)
       track: (!tr ? (this.reviving ? "none" : "ended") : tr.readyState === "live" ? "live" : "ended") as "live" | "ended" | "none",

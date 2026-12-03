@@ -226,6 +226,8 @@ export const en: Dict = {
   "cam.httpsOnly": "The camera only works on HTTPS or localhost.",
   "cam.unsupported": "This browser does not support the camera.",
   "cam.denied": "Camera permission was denied. Click the lock/camera icon in the address bar to allow it.",
+  "cam.timeout": "Waiting for camera permission — if a prompt appears, tap Allow. The clock is paused and your score is kept.",
+  "cam.deniedInApp": "Camera is not allowed in {app}. Tap “Reconnect camera” and choose Allow; if no prompt appears: iPhone Settings → {app} → turn on Camera.",
   "cam.notFound": "No camera found.",
   "cam.busy": "The camera is being used by another app.",
   "cam.openFailed": "Could not open the camera ({name}).",

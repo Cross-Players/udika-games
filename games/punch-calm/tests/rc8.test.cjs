@@ -313,3 +313,37 @@ test("RC8-16: tối ưu smash — không gọi clearBrickCache trong onResize, k
   pool.draw(noopCtx, 5000, 16);
   assert.equal(pool.active, 0);
 });
+
+test("RC8-30 (log Zalo iOS 03/12): track camera bị ngắt → game DỪNG NGAY, kể cả khi trang ẩn / ván đang tạm dừng (không chạy tiếng trên màn đen)", () => {
+  const src = fs.readFileSync(path.join(ROOT, "src/input/cameraInput.ts"), "utf8");
+  const ended = src.slice(src.indexOf('t.addEventListener("ended"'), src.indexOf('t.addEventListener("mute"'));
+  assert.match(ended, /this\.setState\("CAMERA_INTERRUPTED"\)/);
+  assert.match(ended, /this\.emitHealth\(this\.planner\.failed \? "failed" : "stalled"\)/);
+  assert.match(ended, /this\.endedAt = performance\.now\(\)/);
+});
+
+test("RC8-31: không mở lại camera khi trang chưa hiện ổn định / chưa qua ân hạn sau track ended; revive chờ được huỷ", () => {
+  const src = fs.readFileSync(path.join(ROOT, "src/input/cameraInput.ts"), "utf8");
+  assert.match(src, /visible: visibleStable\(\) && now - this\.endedAt >= ENDED_GRACE_MS/);
+  assert.match(src, /await waitVisibleStable\(\(\) => !this\.running \|\| tok !== this\.streamToken\)/);
+  const cam = fs.readFileSync(path.join(ROOT, "src/input/camera.ts"), "utf8");
+  assert.match(cam, /if \(!visibleStable\(\)\) \{[\s\S]*?await waitVisibleStable\(\);[\s\S]*?PERMISSION_REQUESTED/);
+});
+
+test("RC8-32: getUserMedia KHÔNG xin chồng — hết giờ chờ thì dừng thử, lần sau dùng lại yêu cầu đang chờ / stream đến trễ", () => {
+  const cam = fs.readFileSync(path.join(ROOT, "src/input/camera.ts"), "utf8");
+  assert.match(cam, /if \(pendingGum\) \{[\s\S]*?return pendingGum;/);
+  assert.match(cam, /if \(n === "TimeoutError"\) break;/);
+  assert.match(cam, /keepLate\(s\);/, "stream đến trễ được giữ cho lần mở kế tiếp, không tắt ngay");
+  assert.doesNotMatch(cam, /withCameraTimeout\(navigator\.mediaDevices\.getUserMedia/);
+  assert.match(cam, /adopted\.add\(stream\)/, "stream đã giao cho game không bao giờ bị dọn như stream trễ");
+});
+
+test("RC8-33: từ chối quyền trong app nhúng (Zalo) → hướng dẫn đúng (không nói 'thanh địa chỉ')", () => {
+  const vi = fs.readFileSync(path.join(ROOT, "src/i18n/vi.ts"), "utf8");
+  const en = fs.readFileSync(path.join(ROOT, "src/i18n/en.ts"), "utf8");
+  for (const d of [vi, en]) {
+    assert.match(d, /"cam\.deniedInApp":/);
+    assert.match(d, /"cam\.timeout":/);
+  }
+});

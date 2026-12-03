@@ -225,6 +225,8 @@ export const vi = {
   "cam.httpsOnly": "Camera chỉ chạy trên HTTPS hoặc localhost.",
   "cam.unsupported": "Trình duyệt này không hỗ trợ camera.",
   "cam.denied": "Bạn chưa cho phép camera. Bấm biểu tượng ổ khoá/camera trên thanh địa chỉ để bật lại.",
+  "cam.timeout": "Đang chờ quyền camera — nếu thấy hộp hỏi quyền, hãy bấm Cho phép. Đồng hồ đã dừng, điểm được giữ nguyên.",
+  "cam.deniedInApp": "Camera chưa được cho phép trong {app}. Bấm “Kết nối lại camera” rồi chọn Cho phép; nếu không thấy hỏi quyền: Cài đặt iPhone → {app} → bật Camera.",
   "cam.notFound": "Không tìm thấy camera nào.",
   "cam.busy": "Camera đang bị ứng dụng khác dùng.",
   "cam.openFailed": "Không mở được camera ({name}).",
