@@ -1068,11 +1068,11 @@ markBooted();
 // Chỉ khi dev: tua thời gian để thử nhanh, VD trong console: __game.elapsed = 170_000
 if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game;
 
-// BẢNG THỬ HIỆU ỨNG cho Né đòn: thêm ?fxtest vào địa chỉ → 4 nút xem trước cú đấm trái/phải, combo 3 cú, sao choáng
+// BẢNG THỬ HIỆU ỨNG cho Né đòn: thêm ?fxtest vào địa chỉ → nút xem trước cú đấm trái/phải, combo 3 cú, sao choáng, +1 mức sưng mặt
 if (new URLSearchParams(location.search).has("fxtest")) {
   const panel = document.createElement("div");
   panel.className = "fx-test";
-  const items: [string, "left" | "right" | "combo" | "dizzy"][] = [["🥊 Đấm trái", "left"], ["🥊 Đấm phải", "right"], ["💥 Combo 3 cú", "combo"], ["💫 Sao choáng", "dizzy"]];
+  const items: [string, "left" | "right" | "combo" | "dizzy" | "swell"][] = [["🥊 Đấm trái", "left"], ["🥊 Đấm phải", "right"], ["💥 Combo 3 cú", "combo"], ["💫 Sao choáng", "dizzy"], ["🤕 +1 sưng", "swell"]];
   for (const [label, kind] of items) {
     const b = document.createElement("button");
     b.type = "button";

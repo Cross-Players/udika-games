@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## Chưa phát hành — NÉ GĂNG LÒ XO: MẶT SƯNG & BẦM TÍM (2026-12-03)
+- Lớp phủ mới trên mặt người chơi (src/modes/faceDamage.ts), tích luỹ suốt ván: bị găng trúng càng nhiều → mặt phồng to dần (phóng chính vùng mặt trong khung camera, mép mờ), má bên bị đấm sưng vù, vết bầm đỏ → tím → tím sẫm, mắt thâm từ cú thứ 3 cùng bên, u trán (≥6 cú), môi sưng (≥8 cú), băng cá nhân (≥10 cú; bản Trẻ em màu dịu, băng từ cú thứ 4). Nhịp "phồng" 450 ms mỗi cú trúng (tắt khi prefers-reduced-motion).
+- Chơi bằng chuột: nhân vật to dần + vết bầm/băng.
+- Builder: tuỳ chọn mới "Mặt sưng & bầm tím dần khi bị găng trúng" (gameplay.faceSwell, mặc định BẬT). Xử lý ngay trên máy, không lưu/gửi hình.
+- ?fxtest: thêm nút "🤕 +1 sưng". Kiểm thử mới DODGE-02.
+- Sửa .gitignore gốc (`data/` → `/data/`) để `src/data/quotes.ts`, `quoteSource.ts` được đưa vào repo (trước đây bị bỏ qua, build sạch từ git bị lỗi thiếu module).
+
 ## 0.9.0-rc.8 — P0 CAMERA RECOVERY CRASH FIX + IN-APP BROWSER ENGINE (2026-12-01)
 Báo cáo: `docs/BAO_CAO_P0_CAMERA_RECOVERY_v0.9.0-rc.8.md`. Rollback: tag `v0.9.0-rc.7`. Không đổi luật/điểm/độ khó/mô hình/ngưỡng nhận diện.
 - P0: watchdog cũ coi "AI không xử lý khung nào 3 s" là "camera mất hình" (ảnh iPhone thật: preview vẫn có hình khi thông báo hiện) rồi mở lại getUserMedia liên tục, có thể chồng lên tải/chuyển mô hình AI. Thay bằng máy trạng thái camera (11 trạng thái; tín hiệu camera: track ended/mute/khung video theo rVFC + currentTime; tín hiệu AI riêng) và bộ khôi phục: một khoá, token phiên stream, giải phóng trước khi mở, play → mở lại tối đa 3 lần (1,5/4/8 s), không mở lại khi mô hình đang tải, RECOVERY_FAILED → nút "KẾT NỐI LẠI CAMERA" trong game; AI chậm có thông báo riêng, không đụng camera; không cộng điểm khi chưa ổn; không reload.

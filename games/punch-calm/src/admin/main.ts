@@ -427,6 +427,7 @@ const GP_LABEL: Partial<Record<keyof GameplaySettings, string>> = {
   rushLook: "Kiểu mục tiêu bật lên",
   wallHardness: "Độ cứng tường (0 = không khối cứng · 1 = vừa · 2 = rất cứng)",
   faceWarp: "Cho phép người chơi bật hiệu ứng méo mặt",
+  faceSwell: "Mặt sưng & bầm tím dần khi bị găng trúng",
 };
 
 function renderBuilder(): void {
@@ -530,6 +531,10 @@ function renderBuilder(): void {
   if (fields.has("labelScale")) gp.push(num(GP_LABEL.labelScale!, () => g.labelScale, (x) => (g.labelScale = x), 0.7, 1.4, 0.05));
   if (fields.has("wallHardness")) gp.push(num(GP_LABEL.wallHardness!, () => g.wallHardness, (x) => (g.wallHardness = x), 0, 2, 0.25));
   if (fields.has("comboChance")) gp.push(num(GP_LABEL.comboChance!, () => g.comboChance, (x) => (g.comboChance = x), 0, 0.8, 0.05));
+  if (fields.has("faceSwell")) {
+    gp.push(chk(GP_LABEL.faceSwell!, () => g.faceSwell, (x) => (g.faceSwell = x)));
+    gp.push(h("p", { class: "hint", text: "Mặc định BẬT. Bị trúng càng nhiều, mặt người chơi trên màn hình càng phồng to, thâm tím, mắt gấu trúc, u trán, dán băng. Xử lý ngay trên máy, không lưu/gửi hình." }));
+  }
   if (fields.has("faceWarp")) {
     gp.push(chk(GP_LABEL.faceWarp!, () => g.faceWarp, (x) => (g.faceWarp = x)));
     gp.push(h("p", { class: "hint", text: "Mặc định TẮT. Khi bật ở đây, người chơi vẫn phải TỰ CHỌN “Bật méo mặt” trước ván. Không lưu video, không gửi hình đi đâu." }));

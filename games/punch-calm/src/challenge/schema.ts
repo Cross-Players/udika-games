@@ -100,6 +100,8 @@ export interface GameplaySettings {
   wallHardness: number;
   /** Né đòn: làm méo vùng má khi trúng đòn — CHỈ khi người chơi tự bật trước ván (mặc định tắt) */
   faceWarp: boolean;
+  /** Né đòn: lớp phủ MẶT SƯNG & BẦM TÍM tích luỹ theo số cú bị trúng (mặc định bật) */
+  faceSwell: boolean;
   /** Salary Hunter: vật phẩm ra liên tục ngẫu nhiên hay theo từng đợt */
   huntPattern: "random" | "waves";
   waveSize: number;
@@ -207,7 +209,7 @@ export const MODE_FIELDS: Record<GameModeKey, readonly (keyof GameplaySettings)[
   smash: ["baseDamage", "columns", "rows", "layers", "wallHardness", "blockShape", "labelScale", "ramp", "targetScale", "winCondition", "sound", "fx"],
   hunt: ["huntPattern", "waveSize", "waveEveryMs", "ramp", "targetScale", "sound", "fx"],
   boss: ["baseDamage", "bossLook", "bossImage", "bossScale", "weakWindowMs", "weakGapMs", "superComboAt", "superMultiplier", "ramp", "winCondition", "sound", "fx"],
-  dodge: ["spawnMs", "comboChance", "faceWarp", "ramp", "sound", "fx"],
+  dodge: ["spawnMs", "comboChance", "faceSwell", "faceWarp", "ramp", "sound", "fx"],
 };
 /** Điều kiện thắng hợp lệ theo chế độ */
 export const MODE_WINS: Record<GameModeKey, readonly WinCondition[]> = {
@@ -256,6 +258,7 @@ export function defaultGameplay(): GameplaySettings {
     wallHardness: 1,
     rushLook: "character",
     faceWarp: false,
+    faceSwell: true,
     baseDamage: 100,
     huntPattern: "random",
     waveSize: 4,
@@ -483,6 +486,7 @@ export function validateChallenge(raw: unknown, opts: { forPublish?: boolean } =
     rushLook: pick(g.rushLook, ["character", "board"] as const, d.rushLook),
     wallHardness: num(g.wallHardness, 0, 2, d.wallHardness, false),
     faceWarp: g.faceWarp === true,
+    faceSwell: g.faceSwell !== false,
     baseDamage: num(g.baseDamage, 1, 100000, d.baseDamage),
     huntPattern: pick(g.huntPattern, ["random", "waves"] as const, d.huntPattern),
     waveSize: num(g.waveSize, 2, 10, d.waveSize),

@@ -441,3 +441,35 @@ test("DODGE-01: đứng yên → TRÚNG (mất combo); rời đi trong lúc găn
   assert.deepEqual(dodgeRun(true).map((e) => e.kind), ["dodge"]);
   assert.deepEqual(dodgeRun(false, false).map((e) => e.kind), []);
 });
+
+test("DODGE-02: mặt sưng & bầm tím — mặc định bật, tích luỹ theo số cú trúng từng bên, reset khi ván mới", () => {
+  const { m, c } = start("dodge", (c) => ((c.gameplay.comboChance = 0), c));
+  assert.equal(c.gameplay.faceSwell, true);
+  assert.equal(S.validateChallenge({ ...S.newChallenge("dodge"), gameplay: { ...S.newChallenge("dodge").gameplay, faceSwell: false } }).value.gameplay.faceSwell, false);
+  const FD = require(`${B}/modes/faceDamage.js`).FaceDamage;
+  const f = new FD();
+  assert.equal(f.swell(), 0);
+  f.hit(-1, 0);
+  const s1 = f.swell();
+  f.hit(-1, 10);
+  f.hit(1, 20);
+  assert.ok(f.swell() > s1 && f.swell() <= 1);
+  assert.deepEqual([f.L, f.R, f.total], [2, 1, 3]);
+  for (let i = 0; i < 30; i++) f.hit(1, 30 + i);
+  assert.equal(f.swell(), 1);
+  f.reset();
+  assert.equal(f.total, 0);
+  // trong ván: đứng yên bị trúng → bộ đếm sưng tăng
+  let t = 1000;
+  const head = { x: 640, y: 300 };
+  m.track({ kind: "pointer", head }, t);
+  m.test("left", t);
+  for (let i = 0; i < 80; i++) {
+    t += 16;
+    m.track({ kind: "pointer", head }, t);
+    m.update(t, t - 1000, 60000, 1);
+  }
+  assert.equal(m.face.L, 1);
+  m.start({ w: 1280, h: 760, rng: createRng(7), challenge: c, images: new Map(), area: AREA }, t);
+  assert.equal(m.face.total, 0);
+});

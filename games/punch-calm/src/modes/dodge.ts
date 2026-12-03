@@ -5,6 +5,7 @@ import { drawBuddy } from "../art/party";
 import { KIDS } from "../ui/style";
 import { BaseMode } from "./base";
 import { drawDizzy, drawGiftBox, drawGlove, drawSpring } from "./glovesFx";
+import { FaceDamage } from "./faceDamage";
 import type { ModeEngine, ModeEvent, ModeOutcome, ModeTick, Rect, TrackInput } from "./types";
 
 /**
@@ -63,6 +64,8 @@ export class DodgeMode extends BaseMode implements ModeEngine {
   private blush = { L: 0, R: 0, atL: -1e9, atR: -1e9 };
   private dodges = 0;
   private hurts = 0;
+  /** mặt sưng + bầm tím tích luỹ theo số cú trúng trong ván */
+  readonly face = new FaceDamage();
   private boxB = 100;
 
   protected onStart(now: number): void {
@@ -74,6 +77,12 @@ export class DodgeMode extends BaseMode implements ModeEngine {
     this.hurts = 0;
     this.hurtStreak = 0;
     this.blush = { L: 0, R: 0, atL: -1e9, atR: -1e9 };
+    this.face.reset();
+  }
+
+  /** lớp phủ mặt sưng/bầm bật? (Builder có thể tắt; mặc định bật) */
+  private swellOn(): boolean {
+    return this.c.gameplay.faceSwell !== false;
   }
 
   protected onResize(): void {
@@ -212,6 +221,7 @@ export class DodgeMode extends BaseMode implements ModeEngine {
         this.blush.R = Math.min(3, this.blush.R + 1);
         this.blush.atR = now;
       }
+      this.face.hit(g.side, now);
       if (this.hurtStreak >= 5) {
         this.dizzyUntil = now + 2000;
         this.hurtStreak = 0;
@@ -254,10 +264,14 @@ export class DodgeMode extends BaseMode implements ModeEngine {
   }
 
   /** BẢNG THỬ HIỆU ỨNG (?fxtest): găng trái / phải / combo 3 cú / sao choáng — xem trước không cần chơi */
-  test(kind: "left" | "right" | "combo" | "dizzy", now: number): void {
+  test(kind: "left" | "right" | "combo" | "dizzy" | "swell", now: number): void {
     if (!this.head) this.head = { x: this.w / 2, y: this.h * 0.42, r: Math.min(this.w, this.h) * 0.09 };
     if (kind === "dizzy") {
       this.dizzyUntil = now + 2000;
+      return;
+    }
+    if (kind === "swell") {
+      this.face.hit(this.face.L <= this.face.R ? -1 : 1, now);
       return;
     }
     const seq: (-1 | 1)[] = kind === "left" ? [-1] : kind === "right" ? [1] : [-1, 1, -1];
@@ -319,13 +333,15 @@ export class DodgeMode extends BaseMode implements ModeEngine {
       // lật gương: x' = w - x  → vẽ video tại ox phản chiếu
       c.drawImage(v, this.w - cv.ox - cv.vw * cv.s, cv.oy, cv.vw * cv.s, cv.vh * cv.s);
       c.restore();
+      if (this.head && this.swellOn()) this.face.drawCamera(c, v, cv, this.head, this.w, now, this.fx.reduce);
       this.drawWarp(c, v, cv, now);
     }
     const h = this.head;
     // 2) không có camera (chơi bằng chuột): "đầu" là nhân vật theo con trỏ
     if (this.input?.kind === "pointer" && h) {
       const hit = now - this.hurtAt < 300;
-      drawBuddy(c, h.x, h.y + h.r * 1.05, h.r * 2.1, {
+      const grow = this.swellOn() ? 1 + 0.25 * this.face.swell() : 1;
+      drawBuddy(c, h.x, h.y + h.r * 1.05, h.r * 2.1 * grow, {
         color: KIDS ? "#ffb347" : "#c9a98a",
         face: hit ? "hit" : now < this.dizzyUntil ? "dizzy" : "happy",
         hat: KIDS ? "party" : "none",
@@ -334,7 +350,8 @@ export class DodgeMode extends BaseMode implements ModeEngine {
         now,
       });
     }
-    // 3) vết đỏ ửng trên má (bám theo mặt)
+    // 3) vết bầm tích luỹ + vết đỏ ửng tức thời trên má (bám theo mặt)
+    if (h && this.swellOn()) this.face.drawMarks(c, h, now, KIDS);
     if (h) {
       for (const side of [-1, 1] as const) {
         const lv = side < 0 ? this.blush.L : this.blush.R;
