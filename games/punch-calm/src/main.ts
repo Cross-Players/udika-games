@@ -897,6 +897,62 @@ function askQuit(): void {
 }
 $("btn-home").addEventListener("click", askQuit);
 
+/*
+ * NÚT BACK CỦA TRÌNH DUYỆT / VUỐT BACK (Android, iOS):
+ * - đang trong một trò (đếm ngược / đang chơi / tạm dừng) → KHÔNG rời trang, hiện hộp hỏi "Chơi tiếp / Về trang chủ" (như nút 🏠)
+ * - màn kết quả → về màn chọn trò
+ * - màn chọn trò có hộp thoại đang mở → đóng hộp thoại
+ * - màn chọn trò → về trang danh sách game (https://games.udika.com.vn/) khi chạy dưới /punch-calm/; bản offline → back bình thường
+ * Cách làm: giữ 2 mục lịch sử cùng URL ("base" + "top"); bấm Back rơi xuống "base" → xử lý rồi đẩy lại "top".
+ * Chrome bỏ qua mục lịch sử tạo ra khi người dùng CHƯA thao tác → chỉ đẩy "top" khi có chạm / phím.
+ */
+const NAV_KEY = "pcNav";
+const SITE_ROOT = location.pathname.startsWith("/punch-calm/") ? `${location.origin}/` : null;
+function navState(): string | undefined {
+  const s = history.state as Record<string, unknown> | null;
+  return s && typeof s === "object" ? (s[NAV_KEY] as string | undefined) : undefined;
+}
+function pushTop(): void {
+  if (navState() === "base") history.pushState({ [NAV_KEY]: "top" }, "");
+}
+if (!STAGE && !PREVIEW && window.self === window.top) {
+  if (navState() !== "top" && navState() !== "base") {
+    const prev = history.state && typeof history.state === "object" ? history.state : {};
+    history.replaceState({ ...prev, [NAV_KEY]: "base" }, "");
+  }
+  // đẩy "top" ở lần chạm / phím đầu tiên (và lại sau mỗi lần Back đã được xử lý)
+  window.addEventListener("pointerdown", pushTop, true);
+  window.addEventListener("keydown", pushTop, true);
+  window.addEventListener("popstate", () => {
+    if (navState() !== "base") return;
+    breadcrumb(`browser back (${game.state})`);
+    // đang hỏi thoát → giữ nguyên hộp hỏi
+    if (quitDlg?.open) return pushTop();
+    // phòng Arena: không rời phòng vì lỡ tay bấm Back (rời phòng bằng nút "Rời phòng")
+    if (arena.active) return pushTop();
+    if (["playing", "countdown", "paused", "recovering"].includes(game.state)) {
+      pushTop();
+      askQuit();
+      return;
+    }
+    if (game.state === "over" || overlay.hidden) {
+      pushTop();
+      goHome();
+      return;
+    }
+    const dlg = document.querySelector<HTMLDialogElement>("dialog[open]");
+    if (dlg) {
+      pushTop();
+      // giống bấm Esc: để hộp thoại tự dọn (cancel) rồi mới đóng
+      if (dlg.dispatchEvent(new Event("cancel", { cancelable: true }))) dlg.close();
+      return;
+    }
+    // màn chọn trò → trang danh sách game
+    if (SITE_ROOT) location.replace(SITE_ROOT);
+    else history.back();
+  });
+}
+
 /* Camera: đèn báo "● CAMERA ĐANG BẬT" + tự tắt camera khi ở menu / kết quả quá 90 giây không chơi */
 let camIdleSince = 0;
 setInterval(() => {
