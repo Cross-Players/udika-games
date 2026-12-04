@@ -1,6 +1,10 @@
 import { ac, sound } from "./sfx";
 import { customVoices } from "./customVoices";
+import { detectEnv } from "../env/capabilities";
 import type { ComboTier } from "../engine/combo";
+
+/** Trên iOS (WKWebView / Safari), `speechSynthesis.speak()` chiếm `AVAudioSession` và làm đứt camera (`camera_track_ended` ngay mốc Combo x5). */
+const IOS_NO_SPEECH = detectEnv().ios;
 
 /**
  * ÂM THANH COMBO (Phần 53.7) — hoàn toàn offline:
@@ -27,11 +31,13 @@ function stopAll(): void {
     }
   }
   current = [];
-  try {
-    const s = window.speechSynthesis;
-    if (s && (s.speaking || s.pending)) s.cancel();
-  } catch {
-    /* bỏ qua */
+  if (!IOS_NO_SPEECH) {
+    try {
+      const s = window.speechSynthesis;
+      if (s && (s.speaking || s.pending)) s.cancel();
+    } catch {
+      /* bỏ qua */
+    }
   }
 }
 
@@ -65,7 +71,7 @@ function pickVoices(): void {
   const find = (p: string) => all.find((v) => v.localService && v.lang.toLowerCase().replace("_", "-").startsWith(p)) ?? null;
   localVoices = { vi: find("vi"), en: find("en") };
 }
-if (typeof window !== "undefined" && window.speechSynthesis) {
+if (!IOS_NO_SPEECH && typeof window !== "undefined" && window.speechSynthesis) {
   pickVoices();
   window.speechSynthesis.addEventListener?.("voiceschanged", pickVoices);
 }
@@ -87,6 +93,7 @@ export const comboAudio = {
       current.push(src);
       return;
     }
+    if (IOS_NO_SPEECH) return;
     const text = lang === "en" ? tier.voiceEn : tier.voiceVi;
     const v = localVoices[lang];
     if (!text || !v || !window.speechSynthesis) return;
@@ -98,7 +105,7 @@ export const comboAudio = {
   },
   /** Có giọng đọc cài sẵn (offline) cho ngôn ngữ này không — hiện trong Studio */
   hasLocalVoice(lang: "vi" | "en"): boolean {
-    return !!localVoices[lang];
+    return !IOS_NO_SPEECH && !!localVoices[lang];
   },
   stop: stopAll,
 };

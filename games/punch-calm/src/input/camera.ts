@@ -169,6 +169,13 @@ async function openCameraInner(video: HTMLVideoElement, deviceId?: string): Prom
   adopted.add(stream);
   if (lateStream === stream) lateStream = null;
   d.counts.cameraOpens++;
+  // dọn sạch stream cũ trên <video> (nếu còn) TRƯỚC khi gắn stream mới — tránh WebKit giữ đồng thời 2 AVCaptureSession
+  if (video.srcObject && video.srcObject !== stream) {
+    const prev = video.srcObject as MediaStream;
+    video.pause();
+    video.srcObject = null;
+    stopCamera(prev);
+  }
   // gắn stream: video im lặng, phát tại chỗ (iOS), tự chạy
   video.muted = true;
   video.playsInline = true;
@@ -184,8 +191,8 @@ async function openCameraInner(video: HTMLVideoElement, deviceId?: string): Prom
     await waitFor(() => video.readyState >= 1, 2000);
     await Promise.race([video.play(), new Promise<void>((r) => setTimeout(r, 3000))]).catch(() => {});
   }
-  // chờ khung hình thật (có kích thước) trước khi cho AI chạy — không suy luận trên khung rỗng
-  const ok = await waitFor(() => video.readyState >= 2 && video.videoWidth > 0, 5000);
+  // chờ khung hình thật ĐANG PHÁT (!paused, có kích thước) trước khi cho AI đọc lên WebGL texture — tránh sập ANGLE/Metal trên iOS 17
+  const ok = await waitFor(() => !video.paused && video.readyState >= 2 && video.videoWidth > 0, 5000);
   const info = streamInfo(stream);
   d.phase("CAMERA_READY", {
     waitPermissionMs: Math.round(tGranted - tAsk),

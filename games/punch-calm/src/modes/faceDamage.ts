@@ -130,17 +130,25 @@ export class FaceDamage {
     const bh = g.ry * 2.8;
     const bx0 = g.fx - bw / 2;
     const by0 = g.fy - bh / 2;
-    const q = Math.min(2, 560 / Math.max(1, bw));
+    // Giới hạn vùng đệm ≤ 320 px (đủ mịn cho viền mờ) và cấp phát canvas theo bậc 64 px (chỉ nới, không co giữa ván)
+    // → tránh gán lại A.width/B.width mỗi khung khi h.r dao động (gây cấp phát lại 2 IOSurface liên tục trên iOS WebKit).
+    const q = Math.min(1.5, 320 / Math.max(1, bw));
     const W = Math.max(1, Math.round(bw * q));
     const H = Math.max(1, Math.round(bh * q));
-    if (A.width !== W || A.height !== H) {
-      A.width = B.width = W;
-      A.height = B.height = H;
+    const capW = Math.ceil(W / 64) * 64;
+    const capH = Math.ceil(H / 64) * 64;
+    if (A.width < capW || A.height < capH) {
+      A.width = B.width = Math.max(A.width, capW);
+      A.height = B.height = Math.max(A.height, capH);
     }
-    // 1) cả khuôn mặt phóng to quanh tâm mặt
+    // 1) cả khuôn mặt phóng to quanh tâm mặt (gói trong vùng 0..W × 0..H của canvas đệm)
     ga.setTransform(1, 0, 0, 1, 0, 0);
     ga.globalCompositeOperation = "source-over";
-    ga.clearRect(0, 0, W, H);
+    ga.clearRect(0, 0, A.width, A.height);
+    ga.save();
+    ga.beginPath();
+    ga.rect(0, 0, W, H);
+    ga.clip();
     ga.setTransform(q, 0, 0, q, -bx0 * q, -by0 * q);
     ga.translate(g.fx, g.fy);
     ga.scale(S, S * (1 + 0.04 * sw));
@@ -148,7 +156,7 @@ export class FaceDamage {
     ga.translate(w, 0);
     ga.scale(-1, 1);
     ga.drawImage(v, w - cv.ox - cv.vw * cv.s, cv.oy, cv.vw * cv.s, cv.vh * cv.s);
-    ga.setTransform(1, 0, 0, 1, 0, 0);
+    ga.restore();
 
     // 2) các "u" cục bộ — toạ độ màn hình → toạ độ khung làm việc (đã phóng S quanh tâm mặt)
     const toA = (p: { x: number; y: number }) => ({ x: (g.fx + (p.x - g.fx) * S - bx0) * q, y: (g.fy + (p.y - g.fy) * S - by0) * q });
@@ -158,11 +166,11 @@ export class FaceDamage {
       const Rq = R * S * q;
       gb.setTransform(1, 0, 0, 1, 0, 0);
       gb.globalCompositeOperation = "source-over";
-      gb.clearRect(0, 0, W, H);
+      gb.clearRect(0, 0, B.width, B.height);
       gb.translate(pa.x, pa.y);
       gb.scale(k, k);
       gb.translate(-pa.x, -pa.y);
-      gb.drawImage(A, 0, 0);
+      gb.drawImage(A, 0, 0, W, H, 0, 0, W, H);
       gb.setTransform(1, 0, 0, 1, 0, 0);
       gb.globalCompositeOperation = "destination-in";
       const m = gb.createRadialGradient(pa.x, pa.y, 0, pa.x, pa.y, Rq);
@@ -172,7 +180,7 @@ export class FaceDamage {
       gb.fillStyle = m;
       gb.fillRect(0, 0, W, H);
       gb.globalCompositeOperation = "source-over";
-      ga.drawImage(B, 0, 0);
+      ga.drawImage(B, 0, 0, W, H, 0, 0, W, H);
     };
     for (const s of [-1, 1] as const) {
       const k = this.side(s);
@@ -197,7 +205,7 @@ export class FaceDamage {
     ga.fillRect(-R, -R, R * 2, R * 2);
     ga.setTransform(1, 0, 0, 1, 0, 0);
     ga.globalCompositeOperation = "source-over";
-    c.drawImage(A, bx0, by0, bw, bh);
+    c.drawImage(A, 0, 0, W, H, bx0, by0, bw, bh);
   }
 
   /** Vết bầm, mắt thâm, u trán, băng cá nhân — vẽ SAU mặt (camera hoặc nhân vật). */

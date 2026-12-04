@@ -1,6 +1,9 @@
 // Âm thanh tạo bằng Web Audio — không cần file mp3, độ trễ gần như 0.
 import { voice } from "./voice";
 import { STORAGE_KEYS } from "../config";
+import { detectEnv } from "../env/capabilities";
+
+const IOS_NO_SPEECH = detectEnv().ios;
 
 let ctx: AudioContext | null = null;
 
@@ -20,7 +23,7 @@ export const sound = {
     } catch {
       /* bỏ qua */
     }
-    if (this.muted) window.speechSynthesis?.cancel();
+    if (this.muted && !IOS_NO_SPEECH) window.speechSynthesis?.cancel();
     return this.muted;
   },
 };

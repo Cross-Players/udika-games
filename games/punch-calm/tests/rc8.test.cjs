@@ -347,3 +347,72 @@ test("RC8-33: từ chối quyền trong app nhúng (Zalo) → hướng dẫn đ�
     assert.match(d, /"cam\.timeout":/);
   }
 });
+
+test("RC8-34 (log Zalo iOS 04/12): WebView iOS / WebGL phần mềm bị sập 1 lần (delegate CPU hoặc chưa rõ) VẪN giữ AI CPU — không tự bật lại GPU", () => {
+  const { chooseProfile } = require(`${B}/perf/profile.js`);
+  const { detectEnv } = require(`${B}/env/capabilities.js`);
+  const zalo = detectEnv(UA.zaloIOS, 5);
+  for (const prevDelegate of ["CPU", "GPU", undefined]) {
+    const ch = chooseProfile(zalo, caps(), 1, prevDelegate, null);
+    assert.equal(ch.profile.name, "SAFE");
+    assert.equal(ch.profile.delegate, "CPU", `Zalo iOS crashes=1 prev=${prevDelegate} phải giữ CPU`);
+  }
+  const sw = chooseProfile(detectEnv(UA.chromeWin, 0), caps({ softwareWebgl: true }), 1, "CPU", null);
+  assert.equal(sw.profile.delegate, "CPU");
+});
+
+test("RC8-35 (log Zalo iOS 04/12): trên iOS tuyệt đối không gọi speechSynthesis (tránh chiếm AVAudioSession làm ngắt camera giữa ván)", () => {
+  for (const f of ["src/audio/voice.ts", "src/audio/comboAudio.ts", "src/audio/sfx.ts"]) {
+    const s = fs.readFileSync(path.join(ROOT, f), "utf8");
+    assert.match(s, /IOS_NO_SPEECH\s*=\s*detectEnv\(\)\.ios/, f);
+  }
+  const voiceSrc = fs.readFileSync(path.join(ROOT, "src/audio/voice.ts"), "utf8");
+  assert.match(voiceSrc, /function speak[\s\S]*?if \(IOS_NO_SPEECH\) return false;/);
+  assert.match(voiceSrc, /unlock\(\): void \{[\s\S]*?if \(IOS_NO_SPEECH\) return;/);
+  const comboSrc = fs.readFileSync(path.join(ROOT, "src/audio/comboAudio.ts"), "utf8");
+  assert.match(comboSrc, /if \(IOS_NO_SPEECH\) return;/);
+  assert.match(comboSrc, /return !IOS_NO_SPEECH && !!localVoices\[lang\];/);
+});
+
+test("RC8-36 (log Zalo iOS 04/12): isFreshFrame từ chối video đang paused / mất track; noteExternalReopen giới hạn 3 lần / 60 s", () => {
+  const { isFreshFrame, RecoveryPlanner } = require(`${B}/input/cameraHealth.js`);
+  const base = { readyState: 4, videoWidth: 480, paused: false, currentTime: 0, streamAlive: true, lastVideoTime: -1, lastRvfcFrames: -1 };
+  // Khi đang chuyển stream (lastVideoTime = -1, currentTime = 0) nhưng video paused hoặc stream chưa live → KHÔNG được coi là khung mới
+  assert.equal(isFreshFrame({ ...base, paused: true }), false);
+  assert.equal(isFreshFrame({ ...base, streamAlive: false }), false);
+  assert.equal(isFreshFrame({ ...base, paused: true, meta: { mediaTime: 1.2, presentedFrames: 10 } }), false);
+  assert.equal(isFreshFrame({ ...base, streamAlive: false, meta: { mediaTime: 1.2, presentedFrames: 10 } }), false);
+  assert.equal(isFreshFrame(base), true);
+
+  const p = new RecoveryPlanner();
+  assert.equal(p.noteExternalReopen(1000), true);
+  assert.equal(p.noteExternalReopen(5000), true);
+  assert.equal(p.noteExternalReopen(9000), true);
+  assert.equal(p.noteExternalReopen(12_000), false, "quá 3 lần trong 60 s → dừng");
+  assert.equal(p.failed, true);
+});
+
+test("RC8-37 (log Zalo iOS 04/12): dừng tick ngay khi track ended / mở lại, không nhận nhầm rvfc_fallback_raf, không dùng OffscreenCanvas trên iOS", () => {
+  const camIn = fs.readFileSync(path.join(ROOT, "src/input/cameraInput.ts"), "utf8");
+  const ended = camIn.slice(camIn.indexOf('t.addEventListener("ended"'), camIn.indexOf('t.addEventListener("mute"'));
+  assert.match(ended, /this\.chain\+\+;/);
+  assert.match(ended, /this\.rvfcWaitSince = 0;/);
+  assert.match(camIn, /if \(state !== "TRACKING" \|\| !this\.streamAlive\(\) \|\| v\.paused \|\| this\.reviving\)/);
+  const revive = camIn.slice(camIn.indexOf("revive(reason: string"), camIn.indexOf("reconnect(): Promise"));
+  assert.ok(revive.indexOf("this.chain++;") < revive.indexOf("await this.openStream()"), "dừng chuỗi tick trước khi mở lại stream");
+  assert.ok(revive.indexOf("this.video.srcObject = null;") < revive.indexOf("stopCamera(this.stream)"), "gỡ video.srcObject trước khi stop track cũ");
+
+  const cam = fs.readFileSync(path.join(ROOT, "src/input/camera.ts"), "utf8");
+  assert.match(cam, /!video\.paused && video\.readyState >= 2 && video\.videoWidth > 0/);
+
+  const ht = fs.readFileSync(path.join(ROOT, "src/input/handTracker.ts"), "utf8");
+  assert.match(ht, /detectEnv\(\)\.ios \? document\.createElement\("canvas"\)/);
+});
+
+test("RC8-38 (log Zalo iOS 04/12): Dodge chỉ vẽ khi video readyState >= 2; FaceDamage không cấp phát lại canvas mỗi khung khi h.r dao động", () => {
+  const dodgeSrc = fs.readFileSync(path.join(ROOT, "src/modes/dodge.ts"), "utf8");
+  assert.match(dodgeSrc, /v\.readyState < 2/);
+  const fdSrc = fs.readFileSync(path.join(ROOT, "src/modes/faceDamage.ts"), "utf8");
+  assert.doesNotMatch(fdSrc, /if \(A\.width !== W \|\| A\.height !== H\)/, "không resize canvas mỗi khung theo W/H thô");
+  assert.match(fdSrc, /Math\.ceil\(W \/ 64\) \* 64/);
+});

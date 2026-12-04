@@ -44,7 +44,8 @@ export function chooseProfile(env: Env, caps: Caps, crashes: number, lastCrashDe
   const f = (forced ?? "").toUpperCase();
   if (f === "SAFE-CPU") return { profile: { ...PROFILES.SAFE, delegate: "CPU" }, reason: "tham số ?perf=safe-cpu" };
   if (f === "SAFE" || f === "BALANCED" || f === "HIGH") return { profile: PROFILES[f], reason: `tham số ?perf=${f.toLowerCase()}` };
-  if (crashes >= 2 || (crashes >= 1 && lastCrashDelegate === "GPU" && env.ios))
+  const mustCpu = env.iosWebView || !!caps.softwareWebgl;
+  if (crashes >= 2 || (crashes >= 1 && (mustCpu || (lastCrashDelegate === "GPU" && env.ios))))
     return { profile: { ...PROFILES.SAFE, delegate: "CPU" }, reason: `trang bị đóng đột ngột ${crashes} lần gần đây → SAFE + AI CPU` };
   if (crashes >= 1) return { profile: PROFILES.SAFE, reason: "trang bị đóng đột ngột lần trước → SAFE" };
   // WebView iOS (Zalo/Facebook/Messenger…): ngân sách bộ nhớ thấp hơn Safari; MediaPipe GPU delegate tạo thêm WebGL2 trong

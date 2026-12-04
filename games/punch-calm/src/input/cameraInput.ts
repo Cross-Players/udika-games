@@ -229,6 +229,12 @@ export class CameraInput implements InputSource {
     const trackerP = this.tracker ? Promise.resolve(this.tracker) : getTracker(this.mode);
     trackerP.catch(() => {}); // tránh "unhandled" nếu camera lỗi trước
     if (!this.stream || !this.streamAlive()) {
+      if (this.stream) {
+        this.video.pause();
+        this.video.srcObject = null;
+        stopCamera(this.stream);
+        this.stream = null;
+      }
       this.onPhase?.("permission");
       await this.openStream();
     } else {
@@ -301,7 +307,15 @@ export class CameraInput implements InputSource {
   async standby(): Promise<void> {
     if (!this.tracker || !this.stream || !this.streamAlive()) {
       this.onPhase?.("permission");
-      if (!this.stream || !this.streamAlive()) await this.openStream();
+      if (!this.stream || !this.streamAlive()) {
+        if (this.stream) {
+          this.video.pause();
+          this.video.srcObject = null;
+          stopCamera(this.stream);
+          this.stream = null;
+        }
+        await this.openStream();
+      }
       const startToken = this.streamToken;
       this.onPhase?.("model");
       this.tracker ??= await getTracker(this.mode);
@@ -474,9 +488,10 @@ export class CameraInput implements InputSource {
     this.streamToken++;
     window.clearInterval(this.qTimer);
     this.qTimer = 0;
+    this.video.pause();
+    this.video.srcObject = null;
     stopCamera(this.stream);
     this.stream = null;
-    this.video.srcObject = null;
   }
 
   dispose(): void {
@@ -484,9 +499,10 @@ export class CameraInput implements InputSource {
     this.streamToken++;
     window.clearInterval(this.qTimer);
     this.qTimer = 0;
+    this.video.pause();
+    this.video.srcObject = null;
     stopCamera(this.stream);
     this.stream = null;
-    this.video.srcObject = null;
     this.tracker = null;
   }
 
@@ -505,15 +521,33 @@ export class CameraInput implements InputSource {
         breadcrumb(`camera revive (${reason}) track=${alive ? "live" : "ended"} paused=${this.video.paused} reopen=${reopen}`);
         d.event("camera_revive", { reason, track: alive ? "live" : "ended", paused: this.video.paused, reopen, state: this.state, opens: d.counts.cameraOpens });
         if (reopen) {
+          // dừng ngay vòng tick cũ TRƯỚC khi gỡ stream — không để rAF/rVFC đọc <video> đang chuyển giao lên WebGL texture
+          this.chain++;
+          this.rvfcWaitSince = 0;
+          if (reason !== "manual" && reason !== "start") {
+            if (this.planner.failed || (!reason.startsWith("interrupted#") && !this.planner.noteExternalReopen(performance.now()))) {
+              this.setState("RECOVERY_FAILED");
+              this.emitHealth("failed");
+              return;
+            }
+          }
           // giải phóng ĐÚNG tài nguyên cũ trước khi xin camera mới (không giữ hai stream cùng lúc)
+          this.video.pause();
+          this.video.srcObject = null;
           stopCamera(this.stream);
           this.stream = null;
-          this.video.srcObject = null;
           this.lastVideoTime = -1;
           this.lastRvfcFrames = -1;
+          const tok = this.streamToken;
+          if (reason !== "manual" && reason !== "start") {
+            const remGrace = ENDED_GRACE_MS - (performance.now() - this.endedAt);
+            if (remGrace > 0) {
+              await new Promise((r) => setTimeout(r, remGrace));
+              if (!this.running || tok !== this.streamToken) return;
+            }
+          }
           // KHÔNG xin camera khi trang đang ẩn / vừa hiện lại (hộp xin quyền native của Zalo, chuyển app...):
           // chờ trang hiện ổn định; thoát game / đổi camera trong lúc chờ thì huỷ, không bật camera nữa
-          const tok = this.streamToken;
           if (!visibleStable()) {
             d.event("camera_revive_wait_visible", { reason, vis: document.visibilityState });
             if (!(await waitVisibleStable(() => !this.running || tok !== this.streamToken))) return;
@@ -570,6 +604,9 @@ export class CameraInput implements InputSource {
         if (token !== this.streamToken) return;
         breadcrumb("camera track ended");
         this.endedAt = performance.now();
+        // dừng ngay chuỗi tick hiện tại để rAF/rVFC không đọc <video> vừa mất track, và xoá rvfcWaitSince tránh nhận nhầm rvfc_fallback_raf
+        this.chain++;
+        this.rvfcWaitSince = 0;
         diag().event("camera_track_ended", {
           label: t.label.slice(0, 40),
           vis: document.visibilityState,
@@ -704,8 +741,11 @@ export class CameraInput implements InputSource {
       this.emitHealth(this.scoring && AI_HOLD.has(state) ? "ai-slow" : "ok");
     }
 
-    // --- rVFC bị trình duyệt tạm ngưng (vd video bị tối ưu nền) trong khi video vẫn tiến → chuyển sang rAF ---
-    if (!this.useRaf && this.rvfcWaitSince > 0 && now - this.rvfcWaitSince >= 600 && now - this.lastVideoFrameAt < HEALTH.FRESH_MS && !this.switchingCpu && this.tracker) {
+    // --- rVFC bị trình duyệt tạm ngưng (vd video bị tối ưu nền) trong khi video VẪN ĐANG TRACKING bình thường → chuyển sang rAF ---
+    // (không xét khi camera vừa ngắt / đang dừng / đang mở lại — tránh nhận nhầm track ended thành rVFC treo như log Zalo iOS)
+    if (state !== "TRACKING" || !this.streamAlive() || v.paused || this.reviving) {
+      this.rvfcWaitSince = 0;
+    } else if (!this.useRaf && this.rvfcWaitSince > 0 && now - this.rvfcWaitSince >= 600 && now - this.lastVideoFrameAt < HEALTH.FRESH_MS && !this.switchingCpu && this.tracker) {
       const waitMs = Math.round(now - this.rvfcWaitSince);
       this.useRaf = true;
       preferRaf = true;

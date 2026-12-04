@@ -5,6 +5,14 @@
 // Người chơi tự ghi tiếng trong ⚙️ thì tiếng đó được ưu tiên.
 import { ac, sound } from "./sfx";
 import { customVoices } from "./customVoices";
+import { detectEnv } from "../env/capabilities";
+
+/**
+ * rc.8-fix (log Zalo iOS 04/12): trên iOS (đặc biệt WKWebView của Zalo/Facebook/Messenger), gọi `window.speechSynthesis`
+ * (`AVSpeechSynthesizer`) làm iOS đổi cấu hình `AVAudioSession` và NGẮT NGAY `MediaStreamTrack` ("ended") của camera đang chạy.
+ * Trên iOS chỉ dùng Web Audio (file thu sẵn `.m4a`, giọng tự ghi, hoặc bộ tổng hợp formant `synthOw`) — tuyệt đối không đụng speechSynthesis.
+ */
+const IOS_NO_SPEECH = detectEnv().ios;
 
 /** Các tiếng kêu — mỗi cú trúng chọn ngẫu nhiên một tiếng */
 export const GRUNT_WORDS = ["Á!", "Hự!", "Ựa!"];
@@ -75,12 +83,13 @@ function nextWord(): string {
   lastWord = i;
   return GRUNT_WORDS[i];
 }
-if (typeof window !== "undefined" && window.speechSynthesis) {
+if (!IOS_NO_SPEECH && typeof window !== "undefined" && window.speechSynthesis) {
   pickVoice();
   window.speechSynthesis.addEventListener?.("voiceschanged", pickVoice);
 }
 
 function speak(i: number): boolean {
+  if (IOS_NO_SPEECH) return false;
   const synth = window.speechSynthesis;
   if (!synth || !viVoice) return false;
   const g = VOICE_STYLE[i % VOICE_STYLE.length];
@@ -128,6 +137,7 @@ export const voice = {
   /** Gọi trong lần bấm đầu tiên: iPhone chỉ cho đọc giọng nếu lần đầu xuất phát từ thao tác người dùng */
   unlock(): void {
     loadClips();
+    if (IOS_NO_SPEECH) return;
     const synth = window.speechSynthesis;
     if (!synth || (voice as { unlocked?: boolean }).unlocked) return;
     const u = new SpeechSynthesisUtterance(" ");

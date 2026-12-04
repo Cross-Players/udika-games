@@ -89,10 +89,10 @@ export class DodgeMode extends BaseMode implements ModeEngine {
     this.boxB = Math.min(this.w, this.h) * (this.h > this.w ? 0.24 : 0.17);
   }
 
-  /** phép "cover" lật gương: khung video phủ kín màn hình, giữ tỉ lệ */
+  /** phép "cover" lật gương: khung video phủ kín màn hình, giữ tỉ lệ (chỉ khi video đã có khung hình sẵn sàng) */
   private cover(): { s: number; ox: number; oy: number; vw: number; vh: number } | null {
     const v = this.input?.kind === "camera" ? this.input.video : null;
-    if (!v || !v.videoWidth) return null;
+    if (!v || v.readyState < 2 || !v.videoWidth || !v.videoHeight) return null;
     const s = Math.max(this.w / v.videoWidth, this.h / v.videoHeight);
     return { s, ox: (this.w - v.videoWidth * s) / 2, oy: (this.h - v.videoHeight * s) / 2, vw: v.videoWidth, vh: v.videoHeight };
   }

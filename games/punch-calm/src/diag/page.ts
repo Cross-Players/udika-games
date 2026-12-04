@@ -95,7 +95,7 @@ async function runAI(modes: ("hand" | "pose")[], ms: number): Promise<string> {
     for (const m of modes) {
       D.phase("MODEL_LOADING", { test: true, mode: m, delegate: cpu ? "CPU" : "GPU" });
       const t0 = performance.now();
-      const tr = await createTracker(m, cpu);
+      const tr = await createTracker(m, cpu, 1);
       D.counts.modelsCreated++;
       const load = Math.round(performance.now() - t0);
       D.phase("MODEL_READY", { test: true, mode: m, delegate: tr.delegate, source: tr.source, loadMs: load });
@@ -195,8 +195,9 @@ async function run(t: string): Promise<void> {
       show(t, `<b>E · Đồ hoạ</b>: nhẹ ${light.toFixed(0)} fps · nặng ${heavy.toFixed(0)} fps`, "ok");
     } else if (t === "F" || t === "G") {
       releaseCamera();
-      D.event("test_open_game", { perf: t === "F" ? "safe" : "high" });
-      location.href = `./?perf=${t === "F" ? "safe" : "high"}&diag=1`;
+      const perf = t === "F" ? (env.iosWebView ? "safe-cpu" : "safe") : "high";
+      D.event("test_open_game", { perf });
+      location.href = `./?perf=${perf}&diag=1`;
       return;
     } else if (t === "H") {
       show(t, "<b>H · Arena</b>: cần máy chủ thi đấu (bộ chạy offline / LAN). Mở trang chính → Thi đấu → vào phòng, rồi quay lại trang này xem nhật ký.", "warn");

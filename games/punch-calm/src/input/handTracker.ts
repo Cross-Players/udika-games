@@ -1,7 +1,17 @@
 import "../net/installGuard";
 import { FilesetResolver, HandLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { breadcrumb } from "../telemetry/errorLog";
+import { detectEnv } from "../env/capabilities";
 import { poseFist, poseToBody } from "./fistMath";
+
+/**
+ * MediaPipe mặc định tạo `OffscreenCanvas` cho WebGL2 khi UA không có chữ `"Safari"` — trúng toàn bộ WKWebView trên iOS
+ * (Zalo, Facebook, Messenger…). Trên iOS 17 WebKit, `OffscreenCanvas` WebGL2 + `texImage2D(HTMLVideoElement)` dễ sập tiến trình
+ * khi mở lại `MediaStream` → truyền `HTMLCanvasElement` thường trên iOS như MediaPipe đã làm cho Safari.
+ */
+function makeGlCanvas(): HTMLCanvasElement | undefined {
+  return typeof document !== "undefined" && detectEnv().ios ? document.createElement("canvas") : undefined;
+}
 import type { Body } from "./playerLock";
 
 // rc.8: đường dẫn TƯƠNG ĐỐI theo trang → chạy được ở "/" (offline, LED) và ở thư mục con "/punch-calm/" (web production)
@@ -83,8 +93,10 @@ export function withTimeout<T>(p: Promise<T>, ms: number, message: string): Prom
 
 async function build(wasm: string, model: string, delegate: "GPU" | "CPU"): Promise<HandLandmarker> {
   const fileset = await FilesetResolver.forVisionTasks(wasm);
+  const canvas = makeGlCanvas();
   return HandLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetPath: model, delegate },
+    ...(canvas ? { canvas } : {}),
     runningMode: "VIDEO",
     numHands: 2,
     minHandDetectionConfidence: 0.5,
@@ -134,8 +146,10 @@ export class PoseTracker implements FistTracker {
   static async create(cpuOnly = false, numPoses = 3): Promise<PoseTracker> {
     const r = await tryAll("pose tracker", LOCAL_POSE, CDN_POSE, cpuOnly, async (wasm, model, d) => {
       const fileset = await FilesetResolver.forVisionTasks(wasm);
+      const canvas = makeGlCanvas();
       return PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: model, delegate: d },
+        ...(canvas ? { canvas } : {}),
         runningMode: "VIDEO",
         // trạm sự kiện nhận tới 3 người để phát hiện người lạ vào vùng chơi; chơi cá nhân trên điện thoại chỉ cần 1 người (giảm tải GPU/CPU)
         numPoses,

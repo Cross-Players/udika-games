@@ -125,6 +125,24 @@ export class RecoveryPlanner {
     if (this.reopens < HEALTH.MAX_REOPENS) this.failed = false;
   }
 
+  /**
+   * Ghi nhận một lần mở lại camera do sự kiện bên ngoài (`visibilitychange`, `resume`, `pageshow`) để không vượt quá
+   * giới hạn `MAX_REOPENS` trong cửa sổ 60 s (tránh lặp hộp xin quyền native vô hạn trên WebView Zalo).
+   */
+  noteExternalReopen(now: number): boolean {
+    if (this.failed) return false;
+    this.stableSince = -1;
+    this.reopenTimes = this.reopenTimes.filter((t) => now - t < HEALTH.REOPEN_WINDOW_MS);
+    if (this.reopens >= HEALTH.MAX_REOPENS || this.reopenTimes.length >= HEALTH.MAX_REOPENS) {
+      this.failed = true;
+      return false;
+    }
+    this.reopenTimes.push(now);
+    const attempt = ++this.reopens;
+    this.nextAt = now + HEALTH.BACKOFF_MS[Math.min(attempt, HEALTH.BACKOFF_MS.length) - 1];
+    return true;
+  }
+
   decide(state: CameraState, s: Pick<HealthSignals, "now" | "visible" | "modelBusy">): RecoveryAction {
     if (!s.visible || this.failed) return { kind: "none" };
     if (state !== "FRAME_STALLED" && state !== "CAMERA_INTERRUPTED") return { kind: "none" };
@@ -164,11 +182,11 @@ export function isFreshFrame(p: {
   lastRvfcFrames: number;
   meta?: { mediaTime: number; presentedFrames: number };
 }): boolean {
-  if (p.readyState < 2 || p.videoWidth <= 0) return false;
+  if (p.readyState < 2 || p.videoWidth <= 0 || p.paused || !p.streamAlive) return false;
   if (p.meta) {
     if (p.meta.presentedFrames !== p.lastRvfcFrames) return true;
     if (p.meta.mediaTime > 0 && p.meta.mediaTime !== p.lastVideoTime) return true;
     return p.meta.presentedFrames === 0;
   }
-  return p.currentTime !== p.lastVideoTime || (p.currentTime === 0 && !p.paused && p.streamAlive);
+  return p.currentTime !== p.lastVideoTime || p.currentTime === 0;
 }
